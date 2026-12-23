@@ -17,4 +17,4 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   });
 }
 
-await app.listen({ host: config.HOST, port: config.PORT });
+await app.listen({ host: config.SERVER_HOST, port: config.SERVER_PORT });

@@ -10,14 +10,16 @@ describe('loadConfig', () => {
   it('fills in defaults', () => {
     expect(loadConfig(valid)).toEqual({
       ...valid,
-      HOST: '127.0.0.1',
-      PORT: 3000,
+      SERVER_HOST: '127.0.0.1',
+      SERVER_PORT: 3000,
       LOG_LEVEL: 'info',
     });
   });
 
   it('names every invalid variable', () => {
-    expect(() => loadConfig({ PORT: '99999' })).toThrow(/PORT[^]*DATABASE_URL[^]*REDIS_URL/);
+    expect(() => loadConfig({ SERVER_PORT: '99999' })).toThrow(
+      /SERVER_PORT[^]*DATABASE_URL[^]*REDIS_URL/,
+    );
   });
 
   it('does not leak connection strings in errors', () => {
