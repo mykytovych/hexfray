@@ -9,3 +9,7 @@ catalog:
   typescript: ~6.0.3
   vitest: ^5.1.2
   zod: ^4.6.7
+
+overrides:
+  # The plugin pins an older release that does not accept TypeScript 6.
+  'eslint-plugin-tsdoc>@typescript-eslint/utils': ^8.77.0
