@@ -16,6 +16,10 @@ const unitProject = (name: string, root: string) => ({
 
 export default defineConfig({
   test: {
-    projects: [unitProject('shared', 'packages/shared'), unitProject('server', 'apps/server')],
+    projects: [
+      unitProject('shared', 'packages/shared'),
+      unitProject('server', 'apps/server'),
+      unitProject('web', 'apps/web'),
+    ],
   },
 });
