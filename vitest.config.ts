@@ -11,6 +11,7 @@ const unitProject = (name: string, root: string) => ({
     name: `unit:${name}`,
     root,
     include: ['{src,test}/**/*.test.{ts,tsx}'],
+    exclude: ['**/*.integration.test.ts'],
   },
 });
 
@@ -20,6 +21,16 @@ export default defineConfig({
       unitProject('shared', 'packages/shared'),
       unitProject('server', 'apps/server'),
       unitProject('web', 'apps/web'),
+      {
+        resolve,
+        ssr,
+        test: {
+          // Needs the Docker Compose services to be running.
+          name: 'integration:server',
+          root: 'apps/server',
+          include: ['test/**/*.integration.test.ts'],
+        },
+      },
     ],
   },
 });
