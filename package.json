@@ -1,0 +1,37 @@
+{
+  "name": "hexfray",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Real-time territory war on a real city map",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "pnpm -r run build",
+    "dev": "pnpm -r --parallel run dev",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc && pnpm -r run typecheck",
+    "test": "vitest run --project \"unit:*\"",
+    "test:integration": "vitest run --project \"integration:*\"",
+    "services:up": "docker compose up -d --wait",
+    "services:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "catalog:",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-tsdoc": "^0.5.4",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "catalog:"
+  }
+}

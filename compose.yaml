@@ -1,0 +1,52 @@
+# Services for local development. The apps themselves run on the host.
+name: hexfray
+
+services:
+  postgres:
+    image: postgis/postgis:19-3.7
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hexfray}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hexfray}
+      POSTGRES_DB: ${POSTGRES_DB:-hexfray}
+    ports:
+      # Loopback only: the development password must not be exposed to the network.
+      - 127.0.0.1:5432:5432
+    volumes:
+      # Since PostgreSQL 18 the image keeps data in a versioned subdirectory.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP on purpose: during initialization the image runs a temporary
+      # server that only listens on the Unix socket and is about to restart.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8.12
+    command:
+      - redis-server
+      # Log every write and sync once per second, so a crash loses at most
+      # about one second of captures.
+      - --appendonly
+      - 'yes'
+      - --appendfsync
+      - everysec
+      # Game state is not a cache: refuse writes when full, never evict keys.
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - noeviction
+    ports:
+      - 127.0.0.1:6379:6379
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
+  redis-data:
