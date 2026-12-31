@@ -21,7 +21,8 @@
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",
     "db:migrate": "pnpm --filter @hexfray/server run db:migrate",
-    "db:rollback": "pnpm --filter @hexfray/server run db:rollback"
+    "db:rollback": "pnpm --filter @hexfray/server run db:rollback",
+    "city:import": "pnpm --filter @hexfray/server run city:import"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

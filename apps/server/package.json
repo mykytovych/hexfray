@@ -9,7 +9,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc",
     "db:migrate": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts up",
-    "db:rollback": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts down"
+    "db:rollback": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts down",
+    "city:import": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/import-city.ts"
   },
   "dependencies": {
     "@hexfray/shared": "workspace:*",
