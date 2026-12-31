@@ -29,6 +29,12 @@ describe('connectDependencies', () => {
     );
   });
 
+  it('turns off parallel query workers', async () => {
+    dependencies = connectDependencies(config, () => undefined);
+    const { rows } = await dependencies.pool.query('SHOW max_parallel_workers_per_gather');
+    expect(rows).toEqual([{ max_parallel_workers_per_gather: '0' }]);
+  });
+
   it('reports Redis as down when nothing listens on its port', async () => {
     const onError = vi.fn();
     const connected = connectDependencies({ ...config, REDIS_URL: 'redis://localhost:1' }, onError);

@@ -8,6 +8,7 @@ export type ErrorListener = (dependency: keyof Probes, error: unknown) => void;
 
 /** Open connections to PostgreSQL and Redis. */
 export interface Dependencies {
+  readonly pool: pg.Pool;
   readonly probes: Probes;
   /** Closes all connections. */
   close(): Promise<void>;
@@ -28,6 +29,10 @@ export function connectDependencies(
   const pool = new pg.Pool({
     connectionString: config.DATABASE_URL,
     connectionTimeoutMillis: 2000,
+    // Our queries are short, and starting a parallel worker costs more than it
+    // saves. The planner still picks one for viewport queries because it
+    // overestimates the cost of ST_Intersects. See docs/geodata.md.
+    options: '-c max_parallel_workers_per_gather=0',
   });
   pool.on('error', (error) => {
     onError('postgres', error);
@@ -44,6 +49,7 @@ export function connectDependencies(
   });
 
   return {
+    pool,
     probes: {
       // Asking for the PostGIS version also proves the extension is installed.
       postgres: () => pool.query('SELECT postgis_version()'),
