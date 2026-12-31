@@ -10,6 +10,7 @@
     "typecheck": "tsc",
     "db:migrate": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts up",
     "db:rollback": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts down",
+    "db:explain": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/explain-viewport.ts",
     "city:import": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/import-city.ts"
   },
   "dependencies": {
