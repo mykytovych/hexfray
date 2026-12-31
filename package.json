@@ -19,7 +19,9 @@
     "test": "vitest run --project \"unit:*\"",
     "test:integration": "vitest run --project \"integration:*\"",
     "services:up": "docker compose up -d --wait",
-    "services:down": "docker compose down"
+    "services:down": "docker compose down",
+    "db:migrate": "pnpm --filter @hexfray/server run db:migrate",
+    "db:rollback": "pnpm --filter @hexfray/server run db:rollback"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

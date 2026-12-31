@@ -7,12 +7,15 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "node --watch --conditions=hexfray-source --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "db:migrate": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts up",
+    "db:rollback": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts down"
   },
   "dependencies": {
     "@hexfray/shared": "workspace:*",
     "fastify": "^5.12.10",
     "h3-js": "^4.5.0",
+    "node-pg-migrate": "^9.0.1",
     "pg": "^8.23.1",
     "redis": "^6.4.0",
     "zod": "catalog:"
