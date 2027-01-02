@@ -1,5 +1,7 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+  color: #1f2d3a;
+  background: #f2f3f0;
   font-family: system-ui, sans-serif;
 }
 
@@ -7,8 +9,48 @@ body {
   margin: 0;
 }
 
-main {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+.map {
+  position: fixed;
+  inset: 0;
+}
+
+.title,
+.notice {
+  position: fixed;
+  left: 1rem;
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
+}
+
+/* The map must stay draggable under the title. */
+.title {
+  top: 1rem;
+  pointer-events: none;
+}
+
+.title h1 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.title p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.notice {
+  bottom: 2.5rem;
+  max-width: calc(100vw - 6rem);
+  font-size: 0.875rem;
+}
+
+.message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 100vh;
+  margin: 0;
 }
