@@ -5,8 +5,8 @@ import { testCity } from './support/test-city.ts';
 import { createTestDatabase, type TestDatabase } from './support/test-database.ts';
 
 const INSERT_CAPTURE = `
-  INSERT INTO captures (match_id, seq, region_seq, cell_id, player_id, team_id, captured_at)
-  SELECT m.id, 1, 1, (SELECT min(id) FROM cells), p.id, p.team_id, now()
+  INSERT INTO captures (match_id, seq, cell_id, player_id, team_id, captured_at)
+  SELECT m.id, 1, (SELECT min(id) FROM cells), p.id, p.team_id, now()
     FROM matches m, players p`;
 
 describe('game tables', () => {

@@ -6,7 +6,7 @@ describe('migrations', () => {
   it('can be reverted and applied again', async () => {
     const db = await createTestDatabase();
     try {
-      const reverted = await migrate({ databaseUrl: db.url, direction: 'down', count: 2 });
+      const reverted = await migrate({ databaseUrl: db.url, direction: 'down', count: 3 });
       const { rows } = await db.client.query(
         "SELECT to_regclass('cells') AS cells, to_regclass('captures') AS captures",
       );
