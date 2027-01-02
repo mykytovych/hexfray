@@ -14,6 +14,7 @@
     "city:import": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/import-city.ts"
   },
   "dependencies": {
+    "@fastify/compress": "^9.4.3",
     "@hexfray/shared": "workspace:*",
     "fastify": "^5.12.10",
     "h3-js": "^4.5.0",
@@ -23,8 +24,10 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
+    "pbf": "^5.2.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

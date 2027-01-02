@@ -3,10 +3,9 @@ import { loadDatabaseConfig } from '../config.ts';
 import { importCity } from '../db/import-city.ts';
 import { loadCity } from '../geo/city-file.ts';
 
-const city = await loadCity(process.argv[2] ?? 'kyiv');
-const client = new pg.Client({
-  connectionString: loadDatabaseConfig(process.env).DATABASE_URL,
-});
+const config = loadDatabaseConfig(process.env);
+const city = await loadCity(process.argv[2] ?? config.CITY_SLUG);
+const client = new pg.Client({ connectionString: config.DATABASE_URL });
 
 await client.connect();
 try {

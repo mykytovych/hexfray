@@ -8,9 +8,10 @@ const configSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+  CITY_SLUG: z.string().default('kyiv'),
 });
 
-const databaseConfigSchema = configSchema.pick({ DATABASE_URL: true });
+const databaseConfigSchema = configSchema.pick({ DATABASE_URL: true, CITY_SLUG: true });
 
 /** Validated server settings. */
 export type Config = z.infer<typeof configSchema>;

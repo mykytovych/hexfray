@@ -1,5 +1,5 @@
 import { isValidCell } from 'h3-js';
-import type { ClientBase, Pool } from 'pg';
+import type { Database } from './database.ts';
 import { h3ToBigint } from '../geo/h3-index.ts';
 
 /** Area on the map, in degrees. */
@@ -34,7 +34,7 @@ export const CELLS_IN_BOUNDS_SQL = `
 
 /** Runs {@link CELLS_IN_BOUNDS_SQL}. */
 export async function findCellsInBounds(
-  db: Pool | ClientBase,
+  db: Database,
   cityId: number,
   { west, south, east, north }: Bounds,
 ): Promise<Cell[]> {
@@ -51,7 +51,7 @@ export async function findCellsInBounds(
  * boundary check.
  */
 export async function findCell(
-  db: Pool | ClientBase,
+  db: Database,
   cityId: number,
   h3Index: string,
 ): Promise<Cell | undefined> {

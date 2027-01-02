@@ -49,13 +49,12 @@ async function printPlan(client: pg.Client, values: number[]): Promise<void> {
   for (const row of result.rows) console.log(row['QUERY PLAN']);
 }
 
-const client = new pg.Client({
-  connectionString: loadDatabaseConfig(process.env).DATABASE_URL,
-});
+const config = loadDatabaseConfig(process.env);
+const client = new pg.Client({ connectionString: config.DATABASE_URL });
 await client.connect();
 try {
   const city = await client.query<{ id: number }>('SELECT id FROM cities WHERE slug = $1', [
-    process.argv[2] ?? 'kyiv',
+    process.argv[2] ?? config.CITY_SLUG,
   ]);
   const cityId = city.rows[0]?.id;
   if (cityId === undefined) throw new Error('City not found, run "pnpm city:import" first');
