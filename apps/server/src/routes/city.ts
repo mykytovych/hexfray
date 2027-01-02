@@ -46,8 +46,8 @@ export function registerCityRoutes(
     if (!params.success) return reply.code(400).send({ error: 'Invalid tile coordinates' });
 
     const city = await findCity(db, citySlug);
-    // Serving the current grid under an old version would store wrong cell ids
-    // in caches that never ask again.
+    // Serving the current grid under an old version would store wrong cell
+    // numbers in caches that never ask again.
     if (city?.tilesVersion !== params.data.version) {
       return reply.code(404).send({ error: 'Unknown tile version' });
     }

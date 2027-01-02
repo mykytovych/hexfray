@@ -5,7 +5,7 @@ import type { Database } from './database.ts';
  * Increase this when {@link GRID_TILE_SQL} changes what a tile contains.
  * Browsers keep tiles forever, and a new number gives them new URLs.
  */
-const TILE_FORMAT = 1;
+const TILE_FORMAT = 2;
 
 /** A city as stored in the database. */
 export interface StoredCity {
@@ -27,12 +27,11 @@ export interface TileCoordinates {
 /** Looks up a city, or returns `undefined` when it was not imported. */
 export async function findCity(db: Database, slug: string): Promise<StoredCity | undefined> {
   const result = await db.query<StoredCity>(
-    // The id is part of the version because a new import assigns new cell ids,
-    // and the boundary because ids start over in a new database.
+    // Boundary and resolution decide which cells exist and how they are numbered.
     `SELECT id, slug, name,
             ARRAY[ST_XMin(boundary), ST_YMin(boundary),
                   ST_XMax(boundary), ST_YMax(boundary)] AS bounds,
-            concat_ws('-', $2::int, id, h3_resolution,
+            concat_ws('-', $2::int, h3_resolution,
                       left(md5(ST_AsBinary(boundary)), 8)) AS "tilesVersion"
        FROM cities
       WHERE slug = $1`,
@@ -60,7 +59,7 @@ export const GRID_TILE_SQL = `
            ST_Transform(ST_TileEnvelope($2, $3, $4, margin => 64.0 / 4096), 4326) AS area
   ),
   cell_shapes AS (
-    SELECT cells.id,
+    SELECT ordinal,
            ST_AsMVTGeom(ST_Transform(geom, 3857), envelope, 4096, 64) AS geom
       FROM cells, tile
      WHERE city_id = $1 AND geom && area
@@ -70,7 +69,7 @@ export const GRID_TILE_SQL = `
       FROM cities, tile
      WHERE cities.id = $1 AND boundary && area
   )
-  SELECT (SELECT ST_AsMVT(cell_shapes, '${GRID_TILES.cellsLayer}', 4096, 'geom', 'id')
+  SELECT (SELECT ST_AsMVT(cell_shapes, '${GRID_TILES.cellsLayer}', 4096, 'geom', 'ordinal')
             FROM cell_shapes WHERE geom IS NOT NULL)
       || (SELECT ST_AsMVT(outline, '${GRID_TILES.boundaryLayer}', 4096, 'geom')
             FROM outline WHERE geom IS NOT NULL) AS tile`;

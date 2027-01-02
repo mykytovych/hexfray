@@ -32,7 +32,11 @@ async function tileUrl({ z, x, y }: { z: number; x: number; y: number }): Promis
 beforeAll(async () => {
   db = await createTestDatabase();
   await importCity(db.client, testCity());
-  app = buildApp({ probes: { postgres: probe, redis: probe }, db: db.client, citySlug: 'test' });
+  app = buildApp({
+    probes: { postgres: probe, redis: probe },
+    db: db.client,
+    citySlug: 'test',
+  });
 }, 20_000);
 
 afterAll(async () => {
@@ -62,7 +66,7 @@ describe('GET /api/city', () => {
 });
 
 describe('GET /api/city/tiles', () => {
-  it('contains every cell with its database id, and the outline', async () => {
+  it('contains every cell with its number, and the outline', async () => {
     const response = await app.inject(await tileUrl(tileAt(GRID_TILES.minZoom)));
     expect(response.statusCode).toBe(200);
     expect(response.headers['content-type']).toBe('application/vnd.mapbox-vector-tile');
@@ -71,8 +75,8 @@ describe('GET /api/city/tiles', () => {
     const tile = new VectorTile(new PbfReader(response.rawPayload));
     const cells = tile.layers[GRID_TILES.cellsLayer];
     const ids = Array.from({ length: cells?.length ?? 0 }, (_, i) => cells?.feature(i).id);
-    const { rows } = await db.client.query<{ id: number }>('SELECT id FROM cells');
-    expect(new Set(ids)).toEqual(new Set(rows.map((row) => row.id)));
+    const { rows } = await db.client.query<{ ordinal: number }>('SELECT ordinal FROM cells');
+    expect(new Set(ids)).toEqual(new Set(rows.map((row) => row.ordinal)));
     expect(tile.layers[GRID_TILES.boundaryLayer]?.length).toBe(1);
   });
 

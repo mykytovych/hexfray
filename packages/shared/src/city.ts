@@ -5,7 +5,7 @@ import { z } from 'zod';
  * the client reads them.
  */
 export const GRID_TILES = {
-  /** One polygon per cell. The feature id is the cell id. */
+  /** One polygon per cell. The feature id is the number of the cell. */
   cellsLayer: 'cells',
   /** Outline of the city. */
   boundaryLayer: 'boundary',
