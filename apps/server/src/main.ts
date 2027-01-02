@@ -1,6 +1,7 @@
 import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { connectDependencies } from './dependencies.ts';
+import { CityMirror } from './game/city-mirror.ts';
 import { GameStore } from './game/game-store.ts';
 import { MatchKeeper } from './game/match-keeper.ts';
 
@@ -10,11 +11,24 @@ const dependencies = connectDependencies(config, (dependency, error) => {
   app.log.error({ dependency, err: error }, 'Dependency connection error');
 });
 const store = new GameStore(dependencies.redis, config.CITY_SLUG);
+const mirror = new CityMirror({
+  redis: dependencies.redis,
+  store,
+  log: {
+    warn: (details, message) => {
+      app.log.warn(details, message);
+    },
+    error: (details, message) => {
+      app.log.error(details, message);
+    },
+  },
+});
 const app = buildApp({
   probes: dependencies.probes,
   db: dependencies.pool,
   citySlug: config.CITY_SLUG,
   store,
+  mirror,
   sessionSecret: config.SESSION_SECRET,
   logger: { level: config.LOG_LEVEL },
 });
@@ -25,6 +39,7 @@ const keeper = new MatchKeeper({
   log: app.log,
 });
 app.addHook('onClose', async () => {
+  await mirror.stop();
   await keeper.stop();
   await dependencies.close();
 });
@@ -37,4 +52,5 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 keeper.start();
+mirror.start();
 await app.listen({ host: config.SERVER_HOST, port: config.SERVER_PORT });

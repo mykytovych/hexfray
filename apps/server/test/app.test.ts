@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
+import { CityMirror } from '../src/game/city-mirror.ts';
 import { GameStore } from '../src/game/game-store.ts';
 import { createRedisClient } from '../src/game/redis.ts';
 import { checkReadiness, type Probe } from '../src/readiness.ts';
@@ -11,10 +12,13 @@ const hanging: Probe = () => new Promise(() => undefined);
 
 // These endpoints use neither the city nor the game, and both clients only
 // connect when asked to.
+const redis = createRedisClient('redis://localhost');
+const store = new GameStore(redis, 'test');
 const unused = {
   db: new pg.Pool(),
   citySlug: 'test',
-  store: new GameStore(createRedisClient('redis://localhost'), 'test'),
+  store,
+  mirror: new CityMirror({ redis, store, log: console }),
   sessionSecret: 'a secret that only exists in this test',
 };
 

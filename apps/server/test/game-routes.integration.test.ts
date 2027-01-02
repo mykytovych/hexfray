@@ -16,6 +16,7 @@ beforeAll(async () => {
     db: game.db.client,
     citySlug: game.citySlug,
     store: game.store,
+    mirror: game.createMirror(),
     sessionSecret: 'a secret that only exists in this test',
   });
   await vi.waitFor(async () => {

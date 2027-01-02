@@ -1,21 +1,26 @@
 import compress from '@fastify/compress';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { createCaptureCell } from './game/capture-cell.ts';
 import { CityGrid } from './game/city-grid.ts';
+import type { CityMirror } from './game/city-mirror.ts';
 import type { GameStore } from './game/game-store.ts';
-import { checkReadiness, type Probes } from './readiness.ts';
 import type { Database } from './db/database.ts';
+import { checkReadiness, type Probes } from './readiness.ts';
+import { registerGateway, type GatewayOptions } from './realtime/gateway.ts';
 import { registerCityRoutes } from './routes/city.ts';
 import { registerGameRoutes } from './routes/game.ts';
 import { registerSessionRoutes } from './routes/session.ts';
 import { registerSessions } from './session.ts';
 
 /** Everything the HTTP application needs from the outside. */
-export interface AppOptions {
+export interface AppOptions extends Pick<GatewayOptions, 'heartbeatMs' | 'flushMs'> {
+  readonly probes: Probes;
   readonly db: Database;
   /** The city that this server plays in. */
   readonly citySlug: string;
-  readonly probes: Probes;
   readonly store: GameStore;
+  /** Copy of the live state. The caller starts and stops it. */
+  readonly mirror: CityMirror;
   /** Key that signs session cookies. */
   readonly sessionSecret: string;
   readonly logger?: FastifyServerOptions['logger'];
@@ -26,7 +31,7 @@ export interface AppOptions {
  * requests to it directly.
  */
 export function buildApp(options: AppOptions): FastifyInstance {
-  const { probes, db, citySlug, store, sessionSecret, logger = false } = options;
+  const { probes, db, citySlug, store, mirror, sessionSecret, logger = false } = options;
   const app = Fastify({ logger });
 
   // Liveness: only says that the process responds. It ignores dependencies on
@@ -43,13 +48,21 @@ export function buildApp(options: AppOptions): FastifyInstance {
   void app.register(async (scope) => {
     await scope.register(compress, {
       encodings: ['gzip'],
-      customTypes: /^application\/(json|octet-stream|vnd\.mapbox-vector-tile)/,
+      customTypes: /^application\/(json|vnd\.mapbox-vector-tile)/,
     });
     await registerSessions(scope, sessionSecret);
     const grid = new CityGrid(db, citySlug);
     registerCityRoutes(scope, { db, grid });
     registerSessionRoutes(scope, db);
     registerGameRoutes(scope, { store, grid });
+    registerGateway(scope, {
+      ...options,
+      grid,
+      mirror,
+      captureCell: createCaptureCell(grid, store, (error) => {
+        app.log.error({ err: error }, 'Capture failed');
+      }),
+    });
   });
 
   return app;
