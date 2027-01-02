@@ -1,6 +1,6 @@
 import pg from 'pg';
-import { createClient } from 'redis';
 import type { Config } from './config.ts';
+import { createRedisClient, type GameRedis } from './game/redis.ts';
 import type { Probes } from './readiness.ts';
 
 /** Receives connection errors that happen outside of a request. */
@@ -9,6 +9,7 @@ export type ErrorListener = (dependency: keyof Probes, error: unknown) => void;
 /** Open connections to PostgreSQL and Redis. */
 export interface Dependencies {
   readonly pool: pg.Pool;
+  readonly redis: GameRedis;
   readonly probes: Probes;
   /** Closes all connections. */
   close(): Promise<void>;
@@ -38,9 +39,7 @@ export function connectDependencies(
     onError('postgres', error);
   });
 
-  // Without the offline queue, commands fail at once while Redis is down
-  // instead of piling up in memory until it returns.
-  const redis = createClient({ url: config.REDIS_URL, disableOfflineQueue: true });
+  const redis = createRedisClient(config.REDIS_URL);
   redis.on('error', (error: unknown) => {
     onError('redis', error);
   });
@@ -50,6 +49,7 @@ export function connectDependencies(
 
   return {
     pool,
+    redis,
     probes: {
       // Asking for the PostGIS version also proves the extension is installed.
       postgres: () => pool.query('SELECT postgis_version()'),
