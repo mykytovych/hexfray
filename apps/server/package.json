@@ -7,18 +7,32 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "node --watch --conditions=hexfray-source --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "db:migrate": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts up",
+    "db:rollback": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/migrate.ts down",
+    "db:explain": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/explain-viewport.ts",
+    "city:import": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/import-city.ts",
+    "match:new": "node --conditions=hexfray-source --env-file-if-exists=../../.env src/cli/new-match.ts"
   },
   "dependencies": {
+    "@fastify/compress": "^9.4.3",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/proxy-addr": "^5.1.3",
     "@hexfray/shared": "workspace:*",
     "fastify": "^5.12.10",
+    "h3-js": "^4.5.0",
+    "node-pg-migrate": "^9.0.1",
     "pg": "^8.23.1",
     "redis": "^6.4.0",
+    "ws": "^8.23.4",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "pbf": "^5.2.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

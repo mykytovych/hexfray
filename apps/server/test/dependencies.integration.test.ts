@@ -6,6 +6,7 @@ import { checkReadiness } from '../src/readiness.ts';
 const config = loadConfig({
   DATABASE_URL: 'postgres://hexfray:hexfray@localhost:5432/hexfray',
   REDIS_URL: 'redis://localhost:6379',
+  SESSION_SECRET: 'a secret that only exists in this test',
   ...process.env,
 });
 
@@ -27,6 +28,12 @@ describe('connectDependencies', () => {
       // Below the test limit of 5 s, so a failure shows which check is down.
       { timeout: 4000 },
     );
+  });
+
+  it('turns off parallel query workers', async () => {
+    dependencies = connectDependencies(config, () => undefined);
+    const { rows } = await dependencies.pool.query('SHOW max_parallel_workers_per_gather');
+    expect(rows).toEqual([{ max_parallel_workers_per_gather: '0' }]);
   });
 
   it('reports Redis as down when nothing listens on its port', async () => {
