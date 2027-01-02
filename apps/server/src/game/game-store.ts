@@ -1,5 +1,5 @@
 import { captureResultSchema, type CaptureResult, type Player } from '@hexfray/shared';
-import { withBinaryReplies, type GameRedis } from './redis.ts';
+import { withBinaryReplies, type GameRedis, type ReadCityReply } from './redis.ts';
 
 /** How many captures may wait for PostgreSQL before new ones are refused. */
 export const MAX_UNSAVED_EVENTS = 100_000;
@@ -11,6 +11,48 @@ export interface GameMeta {
   readonly epoch: string;
   /** Number of the last capture. */
   readonly seq: number;
+}
+
+/** The live state of a city at one moment. */
+export interface CityState {
+  readonly epoch: string;
+  /** Number of the last capture. */
+  seq: number;
+  /** Team of every cell: one byte per cell, 0 for nobody. */
+  readonly owners: Buffer;
+  /** Number of captures in each region since the epoch began. */
+  readonly regionSeqs: Map<string, number>;
+}
+
+/** Live message about one capture. */
+export interface CaptureNotice {
+  readonly epoch: string;
+  readonly seq: number;
+  readonly cell: number;
+  readonly region: string;
+  readonly regionSeq: number;
+  readonly teamId: number;
+}
+
+/** Message that replaces a {@link CaptureNotice} after a rebuild. */
+const RESET = 'reset';
+
+/**
+ * Reads a message from {@link GameStore.channel}.
+ *
+ * @returns `reset` when the whole state was replaced.
+ */
+export function parseNotice(message: string): CaptureNotice | typeof RESET {
+  if (message === RESET) return RESET;
+  const [epoch = '', seq, cell, region = '', regionSeq, teamId] = message.split(' ');
+  return {
+    epoch,
+    seq: Number(seq),
+    cell: Number(cell),
+    region,
+    regionSeq: Number(regionSeq),
+    teamId: Number(teamId),
+  };
 }
 
 /** One accepted capture on its way to PostgreSQL. */
@@ -39,6 +81,8 @@ export interface GameState {
 
 /** The live state of one city in Redis. */
 export class GameStore {
+  /** Redis channel that announces every change. */
+  readonly channel: string;
   readonly #redis: GameRedis;
   readonly #keys;
   readonly #maxUnsavedEvents: number;
@@ -49,6 +93,7 @@ export class GameStore {
     // Redis Cluster places keys with the same text in braces on the same
     // node, and a script can only use keys of one node.
     const key = (name: string) => `hexfray:{${citySlug}}:${name}`;
+    this.channel = key('live');
     this.#keys = {
       meta: key('meta'),
       owners: key('owners'),
@@ -74,7 +119,7 @@ export class GameStore {
     const k = this.#keys;
     const [status, detail] = await this.#redis.captureCell(
       [k.meta, k.owners, k.holders, k.teamScores, k.playerScores, k.regionSeqs, k.events],
-      [`${cell}`, region, player.id, `${player.teamId}`, `${this.#maxUnsavedEvents}`],
+      [`${cell}`, region, player.id, `${player.teamId}`, `${this.#maxUnsavedEvents}`, this.channel],
     );
     return captureResultSchema.parse(
       status === 'captured' ? { status, seq: detail } : { status, reason: detail },
@@ -82,12 +127,26 @@ export class GameStore {
   }
 
   /**
-   * Returns the team of every cell: one byte per cell, 0 for nobody.
+   * Reads the complete live state.
    *
-   * @returns `undefined` while there is no state.
+   * @returns `undefined` while there is none.
    */
-  async readOwners(): Promise<Buffer | undefined> {
-    return (await withBinaryReplies(this.#redis).get(this.#keys.owners)) ?? undefined;
+  async readCity(): Promise<CityState | undefined> {
+    const k = this.#keys;
+    // Owners are not text, and decoding them as text would change them. The
+    // types of the library do not know the shape of a script reply.
+    const reply = (await withBinaryReplies(this.#redis).readCity([
+      k.meta,
+      k.owners,
+      k.regionSeqs,
+    ])) as ReadCityReply;
+    if (!reply) return undefined;
+    const [epoch, seq, owners, pairs] = reply;
+    const regionSeqs = new Map<string, number>();
+    for (let i = 0; i + 1 < pairs.length; i += 2) {
+      regionSeqs.set(String(pairs[i]), Number(pairs[i + 1]));
+    }
+    return { epoch: epoch.toString(), seq, owners, regionSeqs };
   }
 
   /** Returns how many cells each team and each player holds. */
@@ -172,6 +231,7 @@ export class GameStore {
     }
     await transaction
       .hSet(k.meta, { matchId: state.matchId, epoch: state.epoch, seq: state.seq })
+      .publish(this.channel, RESET)
       .exec();
   }
 }

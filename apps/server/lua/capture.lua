@@ -5,7 +5,8 @@
 -- handled one after the other, and the scores always match the owners.
 --
 -- KEYS: meta, owners, holders, team scores, player scores, region sequences, events
--- ARGV: cell, region, player id, team id, maximum number of unsaved events
+-- ARGV: cell, region, player id, team id, maximum number of unsaved events,
+--       channel for live updates
 --
 -- Returns {'captured', seq} or {'rejected', reason}.
 
@@ -19,7 +20,7 @@ local max_unsaved = tonumber(ARGV[5])
 
 -- Without meta the state is missing or being rebuilt. Writing now would start
 -- a second history from number 1.
-local match_id = redis.call('HGET', meta, 'matchId')
+local match_id, epoch = unpack(redis.call('HMGET', meta, 'matchId', 'epoch'))
 if not match_id then
   return { 'rejected', 'unavailable' }
 end
@@ -40,7 +41,7 @@ if previous == team then
 end
 
 local seq = redis.call('HINCRBY', meta, 'seq', 1)
-redis.call('HINCRBY', region_seqs, region, 1)
+local region_seq = redis.call('HINCRBY', region_seqs, region, 1)
 
 if previous ~= 0 then
   redis.call('HINCRBY', team_scores, previous, -1)
@@ -63,5 +64,9 @@ local captured_at = string.format('%.0f', time[1] * 1000 + math.floor(time[2] / 
 redis.call('XADD', events, '*',
   'matchId', match_id, 'seq', seq, 'cell', cell, 'player', player,
   'team', team, 'previous', previous, 'at', captured_at)
+
+-- Published by the script, so that messages have the order of the numbers.
+redis.call('PUBLISH', ARGV[6],
+  table.concat({ epoch, seq, cell, region, region_seq, team }, ' '))
 
 return { 'captured', seq }

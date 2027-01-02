@@ -31,7 +31,7 @@ afterAll(async () => {
 describe('capture', () => {
   it('gives a free cell to the team of the player', async () => {
     await expect(store.capture(7, 'r1', ada)).resolves.toEqual({ status: 'captured', seq: 1 });
-    const owners = await store.readOwners();
+    const owners = (await store.readCity())?.owners;
     expect(owners?.length).toBe(CELLS);
     expect(owners?.[7]).toBe(1);
     expect(await store.readScores()).toEqual({
@@ -73,7 +73,7 @@ describe('capture', () => {
   it('rejects a cell past the end of the city and does not grow the map', async () => {
     const rejected = { status: 'rejected', reason: 'unknown_cell' };
     await expect(store.capture(CELLS, 'r1', ada)).resolves.toEqual(rejected);
-    expect((await store.readOwners())?.length).toBe(CELLS);
+    expect((await store.readCity())?.owners.length).toBe(CELLS);
   });
 
   it('rejects everything while there is no state', async () => {
@@ -131,7 +131,7 @@ describe('capture', () => {
         captured.map((_result, index) => index + 1),
       );
 
-      const owners = [...((await store.readOwners()) ?? [])].filter((team) => team !== 0);
+      const owners = [...((await store.readCity())?.owners ?? [])].filter((team) => team !== 0);
       const { teams, players } = await store.readScores();
       for (const [team, score] of teams) {
         expect(score).toBe(owners.filter((owner) => owner === team).length);

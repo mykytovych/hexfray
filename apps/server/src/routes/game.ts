@@ -18,7 +18,7 @@ export interface GameRoutesOptions {
  */
 export function registerGameRoutes(app: FastifyInstance, { store, grid }: GameRoutesOptions): void {
   app.get('/api/owners', async (_request, reply) => {
-    const owners = await store.readOwners();
+    const owners = (await store.readCity())?.owners;
     void reply.header('cache-control', 'no-store');
     if (!owners) return reply.code(503).send({ error: 'The game is not ready' });
     return reply.type('application/octet-stream').send(owners);

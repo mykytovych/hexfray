@@ -27,12 +27,12 @@ async function waitUntilSaved(): Promise<void> {
 }
 
 async function readState() {
-  const [owners, scores, meta] = await Promise.all([
-    game.store.readOwners(),
+  const [city, scores, meta] = await Promise.all([
+    game.store.readCity(),
     game.store.readScores(),
     game.store.readMeta(),
   ]);
-  return { owners: owners?.toString('hex'), ...scores, meta };
+  return { owners: city?.owners.toString('hex'), ...scores, meta };
 }
 
 /** Lets two teams capture some cells, including a few from each other. */
@@ -118,7 +118,7 @@ describe('MatchKeeper', () => {
       );
     });
     await waitUntilSaved();
-    const owners = await game.store.readOwners();
+    const owners = (await game.store.readCity())?.owners;
     expect([...(owners?.subarray(0, 6) ?? [])]).toEqual([1, 1, 1, 0, 0, 0]);
   });
 
@@ -149,7 +149,7 @@ describe('MatchKeeper', () => {
       },
       { timeout: 4000 },
     );
-    expect((await game.store.readOwners())?.equals(Buffer.alloc(game.cellCount))).toBe(true);
+    expect((await game.store.readCity())?.owners.equals(Buffer.alloc(game.cellCount))).toBe(true);
     expect(await game.store.readScores()).toEqual({ teams: new Map(), players: new Map() });
     expect(await readLastSeq(game.db.client, oldMatch)).toBe(35);
   });
