@@ -377,7 +377,10 @@ describe('connections', () => {
       expect(dead.closeCode).toBe(1006);
     });
     expect(living.closeCode).toBeUndefined();
-    expect(living.messages.some((message) => message.type === 'heartbeat')).toBe(true);
+    // Sent in the same round, so it may still be on its way.
+    await vi.waitFor(() => {
+      expect(living.messages.some((message) => message.type === 'heartbeat')).toBe(true);
+    });
   });
 
   it('are told about a restart', async () => {
