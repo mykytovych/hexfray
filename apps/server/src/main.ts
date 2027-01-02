@@ -7,7 +7,12 @@ const config = loadConfig(process.env);
 const dependencies = connectDependencies(config, (dependency, error) => {
   app.log.error({ dependency, err: error }, 'Dependency connection error');
 });
-const app = buildApp({ probes: dependencies.probes, logger: { level: config.LOG_LEVEL } });
+const app = buildApp({
+  probes: dependencies.probes,
+  db: dependencies.pool,
+  citySlug: config.CITY_SLUG,
+  logger: { level: config.LOG_LEVEL },
+});
 app.addHook('onClose', () => dependencies.close());
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
