@@ -1,36 +1,49 @@
-import type { Readiness } from '@hexfray/shared';
 import { useEffect, useState } from 'react';
-import { fetchReadiness } from './readiness.ts';
+import { fetchCity, fetchPlayer, fetchTeams } from './api.ts';
+import { Game, type GameData } from './Game.tsx';
 
-type ServerState = Readiness | 'loading' | 'unreachable';
+async function loadGame(signal: AbortSignal): Promise<GameData> {
+  const [city, teams, player] = await Promise.all([
+    fetchCity(signal),
+    fetchTeams(signal),
+    fetchPlayer(signal),
+  ]);
+  return { city, teams, player };
+}
 
-/** Placeholder page that shows whether the whole stack is connected. */
+/** Loads the game and shows it. */
 export function App() {
-  const [server, setServer] = useState<ServerState>('loading');
+  const [data, setData] = useState<GameData | 'loading' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchReadiness(controller.signal).then(setServer, () => {
-      if (!controller.signal.aborted) setServer('unreachable');
+    loadGame(controller.signal).then(setData, (error: unknown) => {
+      if (controller.signal.aborted) return;
+      console.error(error);
+      setData('failed');
     });
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [attempt]);
 
-  return (
-    <main>
-      <h1>Hexfray</h1>
-      <p>A real-time territory war on a real city map.</p>
-      <h2>Server status</h2>
-      {typeof server === 'string' ? (
-        <p>{server === 'loading' ? 'Checking…' : 'The server cannot be reached.'}</p>
-      ) : (
-        <ul>
-          <li>PostgreSQL: {server.checks.postgres}</li>
-          <li>Redis: {server.checks.redis}</li>
-        </ul>
-      )}
-    </main>
-  );
+  if (data === 'loading') return <p className="message">Loading the city…</p>;
+  if (data === 'failed') {
+    return (
+      <div className="message" role="alert">
+        <p>The game could not be loaded.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setData('loading');
+            setAttempt(attempt + 1);
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+  return <Game data={data} />;
 }
