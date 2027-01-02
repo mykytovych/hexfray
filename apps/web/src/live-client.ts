@@ -15,6 +15,8 @@ export type LiveStatus =
   | 'online'
   /** Waiting to connect again. */
   | 'offline'
+  /** Like offline, because too many connections share the network address. */
+  | 'crowded'
   /** The server speaks a newer version. Only reloading the page helps. */
   | 'outdated';
 
@@ -30,6 +32,8 @@ export interface LiveClientOptions {
 
 const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30_000;
+/** After this many failures the delay has reached its maximum. */
+const MAX_FAILURES = Math.ceil(Math.log2(MAX_RETRY_MS / FIRST_RETRY_MS));
 /** A connection that lasts this long proves that the server works again. */
 const STABLE_MS = 10_000;
 /** How long to wait for a connection or an answer. */
@@ -229,8 +233,11 @@ export class LiveClient {
       this.#options.onStatus('outdated');
       return;
     }
-    this.#failures = wasStable ? 0 : this.#failures;
-    this.#options.onStatus('offline');
+    const crowded = code === CLOSE_CODES.tooManyConnections;
+    // A place only becomes free when somebody leaves, so asking often is useless.
+    if (crowded) this.#failures = MAX_FAILURES;
+    else if (wasStable) this.#failures = 0;
+    this.#options.onStatus(crowded ? 'crowded' : 'offline');
     this.#retryTimer = setTimeout(() => {
       this.connect();
     }, retryDelay(this.#failures));

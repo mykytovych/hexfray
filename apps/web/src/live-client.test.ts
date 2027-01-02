@@ -180,6 +180,15 @@ describe('reconnecting', () => {
     expect(onStatus).toHaveBeenLastCalledWith('offline');
   });
 
+  it('asks rarely when there are too many connections', () => {
+    socket().onclose?.({ code: 4429 });
+    expect(onStatus).toHaveBeenLastCalledWith('crowded');
+    vi.advanceTimersByTime(29_999);
+    expect(FakeSocket.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
   it('stops when the page is too old', () => {
     socket().onclose?.({ code: 4406 });
     expect(onStatus).toHaveBeenLastCalledWith('outdated');

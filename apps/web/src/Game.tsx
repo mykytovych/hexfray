@@ -1,6 +1,8 @@
 import { LIVE_PATH, type CityInfo, type Player, type Team } from '@hexfray/shared';
 import { useEffect, useRef, useState } from 'react';
 import { CityMap } from './CityMap.tsx';
+import { Cooldown } from './Cooldown.tsx';
+import { useCountdown } from './countdown.ts';
 import { JoinForm } from './JoinForm.tsx';
 import { LiveClient, type LiveStatus } from './live-client.ts';
 import type { MapController } from './map-controller.ts';
@@ -15,6 +17,7 @@ const REJECTIONS = {
 
 const CONNECTION_PROBLEMS: Partial<Record<LiveStatus, string>> = {
   offline: 'Connection lost. Connecting again…',
+  crowded: 'Your network has too many open connections. Close other tabs of the game.',
   outdated: 'There is a new version. Reload the page to continue.',
 };
 
@@ -57,6 +60,8 @@ export function Game({ data }: { readonly data: GameData }) {
   const [message, setMessage] = useState<string>();
   const [status, setStatus] = useState<LiveStatus>('connecting');
   const [map, setMap] = useState<MapController>();
+  const [cooldown, startCooldown] = useCountdown();
+  const [cooldownLength, setCooldownLength] = useState(1);
   const live = useRef<LiveClient>(null);
   const team = teams.find(({ id }) => id === player?.teamId);
 
@@ -77,16 +82,23 @@ export function Game({ data }: { readonly data: GameData }) {
       return;
     }
     // The page already says that there is no connection.
-    if (status !== 'online') return;
+    if (status !== 'online' || cooldown > 0) return;
     try {
       // The map changes with the live update that follows, as for everyone.
       const result = await live.current?.capture(cell);
-      if (result?.status !== 'rejected') {
-        setMessage(undefined);
+      if (result?.status === 'rejected') {
+        setMessage(REJECTIONS[result.reason]);
+        if (result.reason === 'not_joined') setPlayer(null);
         return;
       }
-      setMessage(REJECTIONS[result.reason]);
-      if (result.reason === 'not_joined') setPlayer(null);
+      // The server decides. This only saves requests that it would refuse.
+      const wait = result?.status === 'limited' ? result.retryAfterMs : result?.nextCaptureInMs;
+      if (wait) {
+        setCooldownLength(wait);
+        startCooldown(wait);
+      }
+      const shared = result?.status === 'limited' && result.scope === 'address';
+      setMessage(shared ? 'Many players share your network. Please wait a moment.' : undefined);
     } catch {
       setMessage('The server did not answer. Try again in a moment.');
     }
@@ -109,10 +121,13 @@ export function Game({ data }: { readonly data: GameData }) {
         <h1>Hexfray</h1>
         <p>{city.name}</p>
         {player && team && (
-          <p className="player">
-            <span className="swatch" style={{ background: team.color }} />
-            {player.nickname}, {team.name}
-          </p>
+          <>
+            <p className="player">
+              <span className="swatch" style={{ background: team.color }} />
+              {player.nickname}, {team.name}
+            </p>
+            <Cooldown remainingMs={cooldown} totalMs={cooldownLength} />
+          </>
         )}
       </header>
       {!player && (

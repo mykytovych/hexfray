@@ -23,7 +23,7 @@ export function JoinForm({ teams, onJoined }: JoinFormProps) {
     try {
       onJoined(await join(nickname, teamId));
     } catch (error) {
-      const explained = error instanceof ApiError && error.status === 400;
+      const explained = error instanceof ApiError && [400, 429].includes(error.status);
       setProblem(explained ? error.message : 'Joining failed. Try again in a moment.');
       setPending(false);
     }
