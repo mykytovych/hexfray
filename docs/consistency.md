@@ -84,14 +84,14 @@ The index costs 30 MB per million captures, and storing a batch of 20,000 took
 
 ## When something fails
 
-| Failure                          | Players notice                          | What is lost                                           |
-| -------------------------------- | --------------------------------------- | ------------------------------------------------------ |
-| PostgreSQL is down               | Nobody new can join; captures continue  | Nothing. Captures wait in Redis, up to 100,000         |
-| PostgreSQL stays down for longer | Captures are refused at 100,000 waiting | Nothing                                                |
-| Redis restarts                   | Captures are refused until it is back   | Up to about 1 second of captures                       |
-| Redis loses all data             | Captures are refused during the rebuild | Captures that were not stored yet, usually under 0.2 s |
-| A server stops                   | Its players have to reconnect           | Nothing. Another keeper continues                      |
-| Both lose their disks            | The match is gone                       | Everything since the last backup                       |
+| Failure                          | Players notice                                    | What is lost                                           |
+| -------------------------------- | ------------------------------------------------- | ------------------------------------------------------ |
+| PostgreSQL is down               | Nobody new can join; captures continue            | Nothing. Captures wait in Redis, up to 100,000         |
+| PostgreSQL stays down for longer | Captures are refused at 100,000 waiting           | Nothing                                                |
+| Redis restarts                   | Captures and joining are refused until it is back | Up to about 1 second of captures                       |
+| Redis loses all data             | Captures are refused during the rebuild           | Captures that were not stored yet, usually under 0.2 s |
+| A server stops                   | Its players have to reconnect                     | Nothing. Another keeper continues                      |
+| Both lose their disks            | The match is gone                                 | Everything since the last backup                       |
 
 If PostgreSQL is down **and** Redis loses its data, all waiting captures are
 lost. Waiting for PostgreSQL before answering would prevent this, but every

@@ -126,6 +126,8 @@ and refuses others.
 
 A reverse proxy must therefore pass on the original `Host` header.
 
+[Rate limits](rate-limits.md) describes the limits on messages and connections.
+
 ## Latency
 
 Time from sending `capture` until a client had the change. 300 captures, one
