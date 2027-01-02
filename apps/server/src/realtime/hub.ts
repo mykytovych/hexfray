@@ -81,12 +81,13 @@ export class Hub implements MirrorListener {
    * Replaces the regions that a client follows.
    *
    * @param regions - All regions of the city by id. Unknown ids are ignored.
+   * @returns How many regions the client needs a snapshot for.
    */
   subscribe(
     subscriber: Subscriber,
     message: SubscribeMessage,
     regions: ReadonlyMap<string, Region>,
-  ): void {
+  ): number {
     const state = this.#getState();
     const wanted = new Map(message.regions);
     for (const topic of subscriber.topics) {
@@ -110,7 +111,9 @@ export class Hub implements MirrorListener {
       if (upToDate) subscriber.outdated.delete(topic);
       else this.#markOutdated(subscriber, topic);
     }
+    const snapshots = subscriber.outdated.size;
     this.#sendSnapshot(subscriber, Date.now());
+    return snapshots;
   }
 
   onCapture({ region, regionSeq, cell, teamId }: CaptureNotice): void {

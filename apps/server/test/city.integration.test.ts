@@ -6,6 +6,7 @@ import { PbfReader } from 'pbf';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { importCity } from '../src/db/import-city.ts';
+import { AddressLimits } from '../src/game/address-limits.ts';
 import { CityMirror } from '../src/game/city-mirror.ts';
 import { GameStore } from '../src/game/game-store.ts';
 import { createRedisClient } from '../src/game/redis.ts';
@@ -22,6 +23,7 @@ const store = new GameStore(redis, 'test');
 const unused = {
   store,
   mirror: new CityMirror({ redis, store, log: console }),
+  addressLimits: new AddressLimits(redis, 'test'),
   sessionSecret: 'a secret that only exists in this test',
 };
 

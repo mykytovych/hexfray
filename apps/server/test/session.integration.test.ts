@@ -1,6 +1,8 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.ts';
+import { AddressLimits } from '../src/game/address-limits.ts';
+import { NO_LIMITS } from './support/no-limits.ts';
 import { createTestGame, type TestGame } from './support/test-game.ts';
 
 let game: TestGame;
@@ -15,6 +17,7 @@ beforeAll(async () => {
     db: game.db.client,
     citySlug: game.citySlug,
     store: game.store,
+    addressLimits: new AddressLimits(game.redis, game.citySlug, NO_LIMITS),
     mirror: game.createMirror(),
     sessionSecret: 'a secret that only exists in this test',
   });

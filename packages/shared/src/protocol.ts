@@ -26,6 +26,10 @@ export const CLOSE_CODES = {
   invalidMessage: 4400,
   /** The client speaks another version and has to be reloaded. */
   unsupportedProtocol: 4406,
+  /** There are too many connections from the same network address. */
+  tooManyConnections: 4429,
+  /** The client sent too many messages in a short time. */
+  tooManyMessages: 4430,
 } as const;
 
 const regionId = z.string().regex(/^[0-9a-f]{15}$/);

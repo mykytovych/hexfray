@@ -1,6 +1,7 @@
 import { buildApp } from './app.ts';
 import { limitsFrom, loadConfig } from './config.ts';
 import { connectDependencies } from './dependencies.ts';
+import { AddressLimits } from './game/address-limits.ts';
 import { CityMirror } from './game/city-mirror.ts';
 import { GameStore } from './game/game-store.ts';
 import { MatchKeeper } from './game/match-keeper.ts';
@@ -10,9 +11,8 @@ const config = loadConfig(process.env);
 const dependencies = connectDependencies(config, (dependency, error) => {
   app.log.error({ dependency, err: error }, 'Dependency connection error');
 });
-const store = new GameStore(dependencies.redis, config.CITY_SLUG, {
-  limits: limitsFrom(config),
-});
+const limits = limitsFrom(config);
+const store = new GameStore(dependencies.redis, config.CITY_SLUG, { limits });
 const mirror = new CityMirror({
   redis: dependencies.redis,
   store,
@@ -31,6 +31,7 @@ const app = buildApp({
   citySlug: config.CITY_SLUG,
   store,
   mirror,
+  addressLimits: new AddressLimits(dependencies.redis, config.CITY_SLUG, limits),
   trustedProxies: config.TRUSTED_PROXIES,
   sessionSecret: config.SESSION_SECRET,
   logger: { level: config.LOG_LEVEL },

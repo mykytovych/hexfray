@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import {
@@ -14,9 +15,11 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import type { AddressReader } from '../client-address.ts';
+import type { AddressLimits } from '../game/address-limits.ts';
 import type { CaptureCell } from '../game/capture-cell.ts';
 import type { CityGrid } from '../game/city-grid.ts';
 import type { CityMirror } from '../game/city-mirror.ts';
+import { LocalBucket, type BucketLimit } from '../game/limits.ts';
 import { readSessionFromHeader } from '../session.ts';
 import { Hub } from './hub.ts';
 
@@ -25,11 +28,29 @@ export interface GatewayOptions {
   readonly grid: CityGrid;
   readonly mirror: CityMirror;
   readonly captureCell: CaptureCell;
+  readonly addressLimits: AddressLimits;
   readonly addressOf: AddressReader;
   /** Pause between two heartbeats. */
   readonly heartbeatMs?: number;
   /** How long changes are collected before they are sent together. */
   readonly flushMs?: number;
+}
+
+/**
+ * Messages of one connection: 20 per second, and 60 after a pause. Moving the
+ * map quickly takes a few per second.
+ */
+const MESSAGE_LIMIT: BucketLimit = { burst: 60, refillMs: 50 };
+
+/** A snapshot of this many regions counts as one more message. */
+const REGIONS_PER_MESSAGE = 25;
+
+/** Who is on the other side of a connection. */
+interface Visitor {
+  /** Identifies the connection in the limits of its address. */
+  readonly id: string;
+  readonly address: string;
+  readonly player: Player | undefined;
 }
 
 /** How long clients may take to answer when the server closes connections. */
@@ -41,7 +62,10 @@ const CLOSE_TIMEOUT_MS = 1000;
  * Needs the cookie plugin, because it reads the session of the visitor.
  */
 export function registerGateway(app: FastifyInstance, options: GatewayOptions): void {
-  const { grid, mirror, captureCell, addressOf, heartbeatMs = 15_000, flushMs = 50 } = options;
+  const { grid, mirror, captureCell, addressLimits, addressOf } = options;
+  const { heartbeatMs = 15_000, flushMs = 50 } = options;
+  /** Connections of a crashed server stop counting after this time. */
+  const connectionLifetimeMs = heartbeatMs * 2.5;
   const hub = new Hub({ getState: () => mirror.state });
   mirror.listen(hub);
 
@@ -56,6 +80,8 @@ export function registerGateway(app: FastifyInstance, options: GatewayOptions): 
   });
   /** Clients that answered since the last heartbeat. */
   const alive = new WeakSet<WebSocket>();
+  /** Connections that count for the limit of their address. */
+  const visitors = new Map<WebSocket, Visitor>();
 
   app.server.on('upgrade', (request, socket, head) => {
     const status = checkUpgrade(request);
@@ -64,19 +90,19 @@ export function registerGateway(app: FastifyInstance, options: GatewayOptions): 
       return;
     }
     sockets.handleUpgrade(request, socket, head, (client) => {
-      const player = readSessionFromHeader(app, request.headers.cookie);
-      accept(client, player, addressOf(request)).catch((error: unknown) => {
+      const visitor: Visitor = {
+        id: randomUUID(),
+        address: addressOf(request),
+        player: readSessionFromHeader(app, request.headers.cookie),
+      };
+      accept(client, visitor).catch((error: unknown) => {
         app.log.error({ err: error }, 'Connection could not be accepted');
         client.close(CLOSE_CODES.restart);
       });
     });
   });
 
-  async function accept(
-    client: WebSocket,
-    player: Player | undefined,
-    address: string,
-  ): Promise<void> {
+  async function accept(client: WebSocket, visitor: Visitor): Promise<void> {
     client.on('error', (error) => {
       // The library closes the connection itself, for example after a message
       // that is too large.
@@ -90,14 +116,20 @@ export function registerGateway(app: FastifyInstance, options: GatewayOptions): 
     client.on('pong', () => alive.add(client));
 
     const subscriber = hub.add(client);
+    const admitted = admit(client, visitor);
     client.on('close', () => {
       hub.remove(subscriber);
+      void admitted.then(() => leave(client));
     });
 
-    // Listen at once: messages that arrive while the grid is loading would
-    // otherwise be lost.
-    const ready = grid.load();
+    // Listen at once: messages that arrive during the checks would otherwise
+    // be lost.
+    const messages = new LocalBucket(MESSAGE_LIMIT);
     client.on('message', (data, isBinary) => {
+      if (!messages.take()) {
+        client.close(CLOSE_CODES.tooManyMessages, 'Too many messages');
+        return;
+      }
       const message = isBinary ? undefined : parse(data);
       if (!message) {
         client.close(CLOSE_CODES.invalidMessage, 'Invalid message');
@@ -107,18 +139,49 @@ export function registerGateway(app: FastifyInstance, options: GatewayOptions): 
     });
 
     async function handle(message: ClientMessage): Promise<void> {
+      if (!(await admitted)) return;
       if (message.type === 'capture') {
-        const result = await captureCell(player, message.cell, address);
+        const result = await captureCell(visitor.player, message.cell, visitor.address);
         send(client, { type: 'captureResult', requestId: message.requestId, result });
         return;
       }
       const regions = await regionsById();
       // The client can be gone by now, and nothing would remove it again.
-      if (client.readyState === client.OPEN) hub.subscribe(subscriber, message, regions);
+      if (client.readyState !== client.OPEN) return;
+      // A short request can cause a large answer, so the answer counts too.
+      messages.take(hub.subscribe(subscriber, message, regions) / REGIONS_PER_MESSAGE);
     }
 
-    await ready;
+    if (!(await admitted)) {
+      client.close(CLOSE_CODES.tooManyConnections, 'Too many connections');
+      return;
+    }
+    await grid.load();
     send(client, { type: 'welcome', heartbeatMs });
+  }
+
+  /** Returns whether the address of a visitor may have another connection. */
+  async function admit(client: WebSocket, visitor: Visitor): Promise<boolean> {
+    try {
+      const { address, id } = visitor;
+      if (!(await addressLimits.openConnection(address, id, connectionLifetimeMs))) return false;
+    } catch (error) {
+      // Without Redis nobody can capture, but watching still works. Shutting
+      // everyone out would only make the outage worse.
+      app.log.warn({ err: error }, 'Connection limit could not be checked');
+    }
+    // Also if the client has left meanwhile. The close handler waits for this
+    // function and then removes the entry.
+    visitors.set(client, visitor);
+    return true;
+  }
+
+  async function leave(client: WebSocket): Promise<void> {
+    const visitor = visitors.get(client);
+    if (!visitor) return;
+    visitors.delete(client);
+    // If this fails, the entry runs out by itself.
+    await addressLimits.closeConnection(visitor.address, visitor.id).catch(() => undefined);
   }
 
   let regionMap: ReadonlyMap<string, Region> | undefined;
@@ -141,6 +204,11 @@ export function registerGateway(app: FastifyInstance, options: GatewayOptions): 
       client.ping();
       send(client, { type: 'heartbeat' });
     }
+    addressLimits
+      .renewConnections([...visitors.values()], connectionLifetimeMs)
+      .catch((error: unknown) => {
+        app.log.warn({ err: error }, 'Connections could not be renewed');
+      });
   }, heartbeatMs);
 
   // Before Fastify closes the HTTP server, which waits for open connections.

@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
+import { AddressLimits } from '../src/game/address-limits.ts';
 import { CityMirror } from '../src/game/city-mirror.ts';
 import { GameStore } from '../src/game/game-store.ts';
 import { createRedisClient } from '../src/game/redis.ts';
@@ -19,6 +20,7 @@ const unused = {
   citySlug: 'test',
   store,
   mirror: new CityMirror({ redis, store, log: console }),
+  addressLimits: new AddressLimits(redis, 'test'),
   sessionSecret: 'a secret that only exists in this test',
 };
 

@@ -12,6 +12,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, type ClientOptions } from 'ws';
 import { buildApp } from '../src/app.ts';
+import { AddressLimits } from '../src/game/address-limits.ts';
 import { GameStore } from '../src/game/game-store.ts';
 import { NO_LIMITS } from './support/no-limits.ts';
 import { createTestGame, type TestGame } from './support/test-game.ts';
@@ -31,6 +32,7 @@ async function startServer(heartbeatMs = 60_000, checkMs?: number): Promise<Fast
     citySlug: game.citySlug,
     store: game.store,
     mirror,
+    addressLimits: new AddressLimits(game.redis, game.citySlug, NO_LIMITS),
     sessionSecret: 'a secret that only exists in this test',
     heartbeatMs,
     flushMs: 5,
