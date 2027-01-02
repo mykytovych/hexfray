@@ -7,6 +7,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // MapLibre starts its worker as a module.
+    worker: { format: 'es' },
     resolve: { conditions: ['hexfray-source', ...defaultClientConditions] },
     server: {
       // Fail when the port is taken instead of silently moving to another one.

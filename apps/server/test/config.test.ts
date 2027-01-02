@@ -4,6 +4,7 @@ import { loadConfig } from '../src/config.ts';
 const valid = {
   DATABASE_URL: 'postgres://user:hunter2@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
+  SESSION_SECRET: 'a secret that only exists in this test',
 };
 
 describe('loadConfig', () => {
@@ -13,6 +14,7 @@ describe('loadConfig', () => {
       SERVER_HOST: '127.0.0.1',
       SERVER_PORT: 3000,
       LOG_LEVEL: 'info',
+      CITY_SLUG: 'kyiv',
     });
   });
 
