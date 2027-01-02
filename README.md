@@ -56,6 +56,7 @@ To delete the local data as well, run `docker compose down --volumes`.
 ## Documentation
 
 - [Geodata](docs/geodata.md): the grid, spatial queries, map tiles and their cost
+- [Live updates](docs/realtime.md): WebSocket protocol, reconnects and lost messages
 - [Captures and consistency](docs/consistency.md): atomic captures, storage and failures
 - [City boundaries](apps/server/data/cities/README.md): how to add another city
 
