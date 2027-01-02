@@ -8,7 +8,6 @@ import type { Database } from './db/database.ts';
 import { checkReadiness, type Probes } from './readiness.ts';
 import { registerGateway, type GatewayOptions } from './realtime/gateway.ts';
 import { registerCityRoutes } from './routes/city.ts';
-import { registerGameRoutes } from './routes/game.ts';
 import { registerSessionRoutes } from './routes/session.ts';
 import { registerSessions } from './session.ts';
 
@@ -54,7 +53,6 @@ export function buildApp(options: AppOptions): FastifyInstance {
     const grid = new CityGrid(db, citySlug);
     registerCityRoutes(scope, { db, grid });
     registerSessionRoutes(scope, db);
-    registerGameRoutes(scope, { store, grid });
     registerGateway(scope, {
       ...options,
       grid,

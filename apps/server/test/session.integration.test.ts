@@ -10,7 +10,6 @@ const probe = () => Promise.resolve();
 
 beforeAll(async () => {
   game = await createTestGame();
-  game.createKeeper().start();
   app = buildApp({
     probes: { postgres: probe, redis: probe },
     db: game.db.client,
@@ -18,9 +17,6 @@ beforeAll(async () => {
     store: game.store,
     mirror: game.createMirror(),
     sessionSecret: 'a secret that only exists in this test',
-  });
-  await vi.waitFor(async () => {
-    expect(await game.store.readMeta()).toBeDefined();
   });
 }, 20_000);
 
@@ -37,15 +33,6 @@ function cookieOf(response: LightMyRequestResponse): string {
   const [cookie] = response.cookies;
   if (!cookie) throw new Error('The response sets no cookie');
   return `${cookie.name}=${cookie.value}`;
-}
-
-function capture(cell: unknown, cookie?: string) {
-  return app.inject({
-    method: 'POST',
-    url: '/api/captures',
-    payload: { cell },
-    ...(cookie ? { headers: { cookie } } : {}),
-  });
 }
 
 describe('sessions', () => {
@@ -88,32 +75,5 @@ describe('sessions', () => {
   it('reject an unknown team and a bad nickname', async () => {
     expect((await join('Ada', 99)).statusCode).toBe(400);
     expect((await join('<script>', 1)).statusCode).toBe(400);
-  });
-});
-
-describe('captures', () => {
-  it('change the map', async () => {
-    const cookie = cookieOf(await join('Ada', 3));
-    expect((await capture(4, cookie)).json()).toMatchObject({ status: 'captured' });
-    const owners = await app.inject('/api/owners');
-    expect(owners.rawPayload.length).toBe(game.cellCount);
-    expect(owners.rawPayload[4]).toBe(3);
-  });
-
-  it('need a session', async () => {
-    expect((await capture(5)).statusCode).toBe(401);
-  });
-
-  it('reject cells outside the city', async () => {
-    const cookie = cookieOf(await join('Ada', 3));
-    expect((await capture(game.cellCount, cookie)).json()).toEqual({
-      status: 'rejected',
-      reason: 'unknown_cell',
-    });
-  });
-
-  it.each([-1, 1.5, '4', null])('reject the malformed cell %j', async (cell) => {
-    const cookie = cookieOf(await join('Ada', 3));
-    expect((await capture(cell, cookie)).statusCode).toBe(400);
   });
 });
