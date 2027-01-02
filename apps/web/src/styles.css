@@ -9,26 +9,57 @@ body {
   margin: 0;
 }
 
+button,
+input {
+  font: inherit;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: #1f2d3a;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .map {
   position: fixed;
   inset: 0;
 }
 
-.title,
-.notice {
+.panel {
   position: fixed;
-  left: 1rem;
   margin: 0;
   padding: 0.5rem 0.875rem;
   border-radius: 0.5rem;
-  background: rgb(255 255 255 / 92%);
+  background: rgb(255 255 255 / 94%);
   box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
 }
 
-/* The map must stay draggable under the title. */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 0.25rem;
+}
+
+/* The map must stay draggable under texts. */
+.title,
+.status,
+.problem {
+  pointer-events: none;
+}
+
 .title {
   top: 1rem;
-  pointer-events: none;
+  left: 1rem;
 }
 
 .title h1 {
@@ -41,9 +72,77 @@ body {
   font-size: 0.875rem;
 }
 
-.notice {
-  bottom: 2.5rem;
-  max-width: calc(100vw - 6rem);
+.title .player {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+  font-weight: 600;
+}
+
+.join {
+  top: 6rem;
+  left: 1rem;
+  display: grid;
+  gap: 0.75rem;
+  width: 15rem;
+  max-width: calc(100vw - 4rem);
+  padding: 1rem;
+}
+
+.join h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.join p {
+  margin: 0;
+  color: #a3201d;
+  font-size: 0.875rem;
+}
+
+.join label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.join fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.join legend {
+  padding: 0 0 0.25rem;
+  font-size: 0.875rem;
+}
+
+.join .team {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.status {
+  bottom: 3rem;
+  left: 50%;
+  max-width: calc(100vw - 8rem);
+  translate: -50%;
+  font-size: 0.875rem;
+}
+
+.status:empty {
+  visibility: hidden;
+}
+
+.problem {
+  top: 1rem;
+  right: 1rem;
+  max-width: 14rem;
   font-size: 0.875rem;
 }
 

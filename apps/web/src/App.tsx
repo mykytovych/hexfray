@@ -1,34 +1,42 @@
-import type { CityInfo } from '@hexfray/shared';
 import { useEffect, useState } from 'react';
-import { fetchCity } from './city.ts';
-import { CityMap } from './CityMap.tsx';
+import { fetchCity, fetchPlayer, fetchTeams } from './api.ts';
+import { Game, type GameData } from './Game.tsx';
 
-/** Loads the city and shows its map. */
+async function loadGame(signal: AbortSignal): Promise<GameData> {
+  const [city, teams, player] = await Promise.all([
+    fetchCity(signal),
+    fetchTeams(signal),
+    fetchPlayer(signal),
+  ]);
+  return { city, teams, player };
+}
+
+/** Loads the game and shows it. */
 export function App() {
-  const [city, setCity] = useState<CityInfo | 'loading' | 'failed'>('loading');
+  const [data, setData] = useState<GameData | 'loading' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchCity(controller.signal).then(setCity, (error: unknown) => {
+    loadGame(controller.signal).then(setData, (error: unknown) => {
       if (controller.signal.aborted) return;
       console.error(error);
-      setCity('failed');
+      setData('failed');
     });
     return () => {
       controller.abort();
     };
   }, [attempt]);
 
-  if (city === 'loading') return <p className="message">Loading the city…</p>;
-  if (city === 'failed') {
+  if (data === 'loading') return <p className="message">Loading the city…</p>;
+  if (data === 'failed') {
     return (
       <div className="message" role="alert">
-        <p>The city could not be loaded.</p>
+        <p>The game could not be loaded.</p>
         <button
           type="button"
           onClick={() => {
-            setCity('loading');
+            setData('loading');
             setAttempt(attempt + 1);
           }}
         >
@@ -37,13 +45,5 @@ export function App() {
       </div>
     );
   }
-  return (
-    <>
-      <CityMap city={city} />
-      <header className="title">
-        <h1>Hexfray</h1>
-        <p>{city.name}</p>
-      </header>
-    </>
-  );
+  return <Game data={data} />;
 }

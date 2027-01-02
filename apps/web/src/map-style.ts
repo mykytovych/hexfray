@@ -1,5 +1,5 @@
-import { GRID_TILES, type CityInfo } from '@hexfray/shared';
-import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
+import { GRID_TILES, type CityInfo, type Team } from '@hexfray/shared';
+import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 
 const BASE_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
@@ -16,15 +16,36 @@ const plainStyle: StyleSpecification = {
   layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#f2f3f0' } }],
 };
 
-const gridLayers: LayerSpecification[] = [
+const NEUTRAL = '#33475b';
+
+const owner: ExpressionSpecification = ['coalesce', ['feature-state', 'team'], 0];
+const hovered: ExpressionSpecification = ['boolean', ['feature-state', 'hover'], false];
+
+/** Chooses the color of a cell from the team in its feature state. */
+function ownerColor(teams: readonly Team[]): ExpressionSpecification {
+  // The type wants at least one pair, which a mapped list cannot prove.
+  return [
+    'match',
+    owner,
+    ...teams.flatMap((team) => [team.id, team.color]),
+    NEUTRAL,
+  ] as unknown as ExpressionSpecification;
+}
+
+const gridLayers = (teams: readonly Team[]): LayerSpecification[] => [
   {
     id: CELL_FILL_LAYER,
     type: 'fill',
     source: GRID_SOURCE,
     'source-layer': GRID_TILES.cellsLayer,
     paint: {
-      'fill-color': '#33475b',
-      'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.35, 0.05],
+      'fill-color': ownerColor(teams),
+      'fill-opacity': [
+        'case',
+        ['==', owner, 0],
+        ['case', hovered, 0.35, 0.05],
+        ['case', hovered, 0.75, 0.5],
+      ],
       // Neighbors share an edge. Smoothing both sides would draw a faint line
       // between all cells, even where no border is wanted.
       'fill-antialias': false,
@@ -38,7 +59,7 @@ const gridLayers: LayerSpecification[] = [
     // Zoomed out, a cell is a few pixels wide and borders would hide the map.
     minzoom: 12,
     paint: {
-      'line-color': '#33475b',
+      'line-color': NEUTRAL,
       'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.3, 16, 1.2],
       'line-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0, 13, 0.35, 16, 0.55],
     },
@@ -48,7 +69,7 @@ const gridLayers: LayerSpecification[] = [
     type: 'line',
     source: GRID_SOURCE,
     'source-layer': GRID_TILES.boundaryLayer,
-    paint: { 'line-color': '#33475b', 'line-width': 2, 'line-opacity': 0.8 },
+    paint: { 'line-color': NEUTRAL, 'line-width': 2, 'line-opacity': 0.8 },
   },
 ];
 
@@ -79,6 +100,7 @@ export async function loadBaseStyle(signal: AbortSignal): Promise<BaseStyle> {
 export function addGrid(
   base: StyleSpecification,
   city: CityInfo,
+  teams: readonly Team[],
   origin: string,
 ): StyleSpecification {
   // Below the first label, so that street and place names stay readable.
@@ -99,6 +121,6 @@ export function addGrid(
           '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>',
       },
     },
-    layers: base.layers.toSpliced(index, 0, ...gridLayers),
+    layers: base.layers.toSpliced(index, 0, ...gridLayers(teams)),
   };
 }

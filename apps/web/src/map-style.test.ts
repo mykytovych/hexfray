@@ -1,7 +1,7 @@
-import type { CityInfo } from '@hexfray/shared';
+import type { CityInfo, Team } from '@hexfray/shared';
 import type { StyleSpecification } from 'maplibre-gl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addGrid, GRID_SOURCE, loadBaseStyle } from './map-style.ts';
+import { addGrid, CELL_FILL_LAYER, GRID_SOURCE, loadBaseStyle } from './map-style.ts';
 
 const city: CityInfo = {
   slug: 'test',
@@ -9,6 +9,11 @@ const city: CityInfo = {
   bounds: [30.5, 50.45, 30.52, 50.46],
   tilesPath: '/api/city/tiles/v1/{z}/{x}/{y}',
 };
+
+const teams: Team[] = [
+  { id: 1, name: 'One', color: '#111111' },
+  { id: 2, name: 'Two', color: '#222222' },
+];
 
 const base: StyleSpecification = {
   version: 8,
@@ -25,7 +30,7 @@ afterEach(() => {
 
 describe('addGrid', () => {
   it('puts the grid above the map and below the labels', () => {
-    const ids = addGrid(base, city, 'http://localhost').layers.map((layer) => layer.id);
+    const ids = addGrid(base, city, teams, 'http://localhost').layers.map((layer) => layer.id);
     expect(ids).toEqual([
       'background',
       'cell-fill',
@@ -35,8 +40,15 @@ describe('addGrid', () => {
     ]);
   });
 
+  it('gives every team its color', () => {
+    const style = addGrid(base, city, teams, 'http://localhost');
+    const fill = style.layers.find((layer) => layer.id === CELL_FILL_LAYER);
+    const color = JSON.stringify(fill?.paint);
+    expect(color).toContain('1,"#111111",2,"#222222"');
+  });
+
   it('keeps the placeholders in the tile URL', () => {
-    const style = addGrid(base, city, 'http://localhost');
+    const style = addGrid(base, city, teams, 'http://localhost');
     expect(style.sources[GRID_SOURCE]).toMatchObject({
       tiles: ['http://localhost/api/city/tiles/v1/{z}/{x}/{y}'],
     });
@@ -57,7 +69,7 @@ describe('loadBaseStyle', () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
     const { style, available } = await loadBaseStyle(new AbortController().signal);
     expect(available).toBe(false);
-    expect(addGrid(style, city, 'http://localhost').layers.at(-1)?.id).toBe('city-boundary');
+    expect(addGrid(style, city, teams, 'http://localhost').layers.at(-1)?.id).toBe('city-boundary');
   });
 
   it('does not fall back when the request was canceled', async () => {
