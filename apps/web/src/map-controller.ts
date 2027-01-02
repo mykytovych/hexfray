@@ -10,6 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 // own file, which does not exist under that name after a build.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { CELL_FILL_LAYER, GRID_SOURCE } from './map-style.ts';
+import type { Bounds } from './regions.ts';
 
 setWorkerUrl(workerUrl);
 
@@ -23,8 +24,8 @@ const MIN_CAPTURE_ZOOM = 12.5;
 export interface MapController {
   /** Colors a cell for a team, or removes the color for team 0. */
   setOwner(cell: number, teamId: number): void;
-  /** Colors all cells. The index in the array is the number of the cell. */
-  setOwners(owners: Uint8Array): void;
+  /** Returns the visible area. */
+  getBounds(): Bounds;
   /** Releases the map. */
   remove(): void;
 }
@@ -36,6 +37,8 @@ export interface CreateMapOptions {
   readonly style: StyleSpecification;
   /** Called when the grid can be colored. */
   readonly onReady: (controller: MapController) => void;
+  /** Called after the visible area has changed. */
+  readonly onMove: (bounds: Bounds) => void;
   /** Called with the number of the cell. */
   readonly onCellClick: (cell: number) => void;
 }
@@ -46,7 +49,7 @@ export interface CreateMapOptions {
  * @throws When the browser does not support WebGL.
  */
 export function createMap(options: CreateMapOptions): Pick<MapController, 'remove'> {
-  const { container, city, style, onReady, onCellClick } = options;
+  const { container, city, style, onReady, onMove, onCellClick } = options;
   const [west, south, east, north] = city.bounds;
   const map = new MapLibreMap({
     container,
@@ -80,20 +83,25 @@ export function createMap(options: CreateMapOptions): Pick<MapController, 'remov
   const remove = () => {
     map.remove();
   };
-  const setOwner = (cell: number, team: number) => {
-    setCellState(map, cell, { team });
+  const getBounds = (): Bounds => {
+    const view = map.getBounds();
+    return [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()];
   };
+  // Most cells of a snapshot have not changed, and comparing numbers is much
+  // cheaper than changing the map.
+  const shown = new Map<number, number>();
   map.once('load', () => {
     onReady({
-      setOwner,
-      setOwners(owners) {
-        // Starts from nothing, so cells that became free lose their color too.
-        map.removeFeatureState({ source: GRID_SOURCE, sourceLayer: GRID_TILES.cellsLayer });
-        owners.forEach((team, cell) => {
-          if (team !== 0) setOwner(cell, team);
-        });
+      setOwner(cell, team) {
+        if ((shown.get(cell) ?? 0) === team) return;
+        shown.set(cell, team);
+        setCellState(map, cell, { team });
       },
+      getBounds,
       remove,
+    });
+    map.on('moveend', () => {
+      onMove(getBounds());
     });
   });
   return { remove };

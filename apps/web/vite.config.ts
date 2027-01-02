@@ -14,7 +14,14 @@ export default defineConfig(({ mode }) => {
       // Fail when the port is taken instead of silently moving to another one.
       strictPort: true,
       // Same origin in development as in production, so no CORS is needed.
-      proxy: { '/api': `http://127.0.0.1:${port}` },
+      proxy: {
+        '/api': {
+          target: `http://127.0.0.1:${port}`,
+          ws: true,
+          // The server compares Host and Origin of WebSocket requests.
+          changeOrigin: false,
+        },
+      },
     },
   };
 });

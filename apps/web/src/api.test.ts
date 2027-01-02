@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { captureCell, fetchCity, fetchOwners, join } from './api.ts';
+import { fetchCity, join } from './api.ts';
 
 const { signal } = new AbortController();
 
@@ -39,13 +39,6 @@ describe('fetchCity', () => {
   });
 });
 
-describe('fetchOwners', () => {
-  it('returns one byte per cell', async () => {
-    stubResponse(new Response(new Uint8Array([0, 3, 1])));
-    await expect(fetchOwners(signal)).resolves.toEqual(new Uint8Array([0, 3, 1]));
-  });
-});
-
 describe('errors', () => {
   it('carry the explanation of the server', async () => {
     stubResponse(Response.json({ error: 'Unknown team' }, { status: 400 }));
@@ -54,14 +47,18 @@ describe('errors', () => {
 
   it('also work when a proxy sends something that is not JSON', async () => {
     stubResponse(new Response('<h1>Bad Gateway</h1>', { status: 502 }));
-    await expect(captureCell(1)).rejects.toMatchObject({ status: 502, message: 'Status 502' });
+    await expect(join('Ada', 1)).rejects.toMatchObject({ status: 502, message: 'Status 502' });
   });
 });
 
-describe('captureCell', () => {
-  it('sends the cell as JSON and returns the result', async () => {
-    const stub = stubResponse(Response.json({ status: 'captured', seq: 5 }));
-    await expect(captureCell(42)).resolves.toEqual({ status: 'captured', seq: 5 });
-    expect(stub.mock.calls[0]?.[1]).toMatchObject({ method: 'POST', body: '{"cell":42}' });
+describe('join', () => {
+  it('sends the choice as JSON and returns the player', async () => {
+    const player = { id: crypto.randomUUID(), nickname: 'Ada', teamId: 1 };
+    const stub = stubResponse(Response.json({ player }));
+    await expect(join('Ada', 1)).resolves.toEqual(player);
+    expect(stub.mock.calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: '{"nickname":"Ada","teamId":1}',
+    });
   });
 });
