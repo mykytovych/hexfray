@@ -1,14 +1,22 @@
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
+import { GameStore } from '../src/game/game-store.ts';
+import { createRedisClient } from '../src/game/redis.ts';
 import { checkReadiness, type Probe } from '../src/readiness.ts';
 
 const up: Probe = () => Promise.resolve();
 const down: Probe = () => Promise.reject(new Error('connection refused'));
 const hanging: Probe = () => new Promise(() => undefined);
 
-// These endpoints never query the city, and a pool only connects when used.
-const unused = { db: new pg.Pool(), citySlug: 'test' };
+// These endpoints use neither the city nor the game, and both clients only
+// connect when asked to.
+const unused = {
+  db: new pg.Pool(),
+  citySlug: 'test',
+  store: new GameStore(createRedisClient('redis://localhost'), 'test'),
+  sessionSecret: 'a secret that only exists in this test',
+};
 
 describe('GET /api/health', () => {
   it('stays healthy while dependencies are down', async () => {

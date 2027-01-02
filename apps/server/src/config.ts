@@ -9,6 +9,8 @@ const configSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   CITY_SLUG: z.string().default('kyiv'),
+  // Signs session cookies. Anyone who knows it can pretend to be any player.
+  SESSION_SECRET: z.string().min(32),
 });
 
 const databaseConfigSchema = configSchema.pick({ DATABASE_URL: true, CITY_SLUG: true });

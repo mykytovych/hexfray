@@ -6,6 +6,8 @@ import { PbfReader } from 'pbf';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { importCity } from '../src/db/import-city.ts';
+import { GameStore } from '../src/game/game-store.ts';
+import { createRedisClient } from '../src/game/redis.ts';
 import { square, testCity } from './support/test-city.ts';
 import { createTestDatabase, type TestDatabase } from './support/test-database.ts';
 
@@ -13,6 +15,11 @@ let db: TestDatabase;
 let app: FastifyInstance;
 
 const probe = () => Promise.resolve();
+// The city endpoints do not use the game, and the client never connects.
+const unused = {
+  store: new GameStore(createRedisClient('redis://localhost'), 'test'),
+  sessionSecret: 'a secret that only exists in this test',
+};
 
 /** The tile that contains the middle of the test city. */
 function tileAt(z: number): { z: number; x: number; y: number } {
@@ -33,6 +40,7 @@ beforeAll(async () => {
   db = await createTestDatabase();
   await importCity(db.client, testCity());
   app = buildApp({
+    ...unused,
     probes: { postgres: probe, redis: probe },
     db: db.client,
     citySlug: 'test',
@@ -57,6 +65,7 @@ describe('GET /api/city', () => {
 
   it('returns 503 when the city was not imported', async () => {
     const other = buildApp({
+      ...unused,
       probes: { postgres: probe, redis: probe },
       db: db.client,
       citySlug: 'atlantis',

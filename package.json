@@ -23,7 +23,8 @@
     "db:migrate": "pnpm --filter @hexfray/server run db:migrate",
     "db:rollback": "pnpm --filter @hexfray/server run db:rollback",
     "db:explain": "pnpm --filter @hexfray/server run db:explain",
-    "city:import": "pnpm --filter @hexfray/server run city:import"
+    "city:import": "pnpm --filter @hexfray/server run city:import",
+    "match:new": "pnpm --filter @hexfray/server run match:new"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

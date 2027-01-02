@@ -6,6 +6,7 @@ import { checkReadiness } from '../src/readiness.ts';
 const config = loadConfig({
   DATABASE_URL: 'postgres://hexfray:hexfray@localhost:5432/hexfray',
   REDIS_URL: 'redis://localhost:6379',
+  SESSION_SECRET: 'a secret that only exists in this test',
   ...process.env,
 });
 
