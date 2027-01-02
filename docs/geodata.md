@@ -122,7 +122,8 @@ small squares of the map that contain shapes instead of pixels. PostGIS builds
 them directly with
 [`ST_AsMVT`](https://postgis.net/docs/ST_AsMVT.html).
 
-Each tile has the layer `cells`, where the feature id is the cell id, and the
+Each tile has the layer `cells`, where the feature id is the
+number of the cell in its city, and the
 layer `boundary` with the outline of the city. Tiles hold no owners. Ownership
 changes all the time and will arrive over WebSocket, while the shapes stay the
 same and can be cached.
@@ -142,14 +143,14 @@ the first tile slow. Above zoom 14 the client enlarges the tiles of that level.
 
 ### Caching
 
-A tile URL contains a version made of the tile format, the city id, the H3
-resolution and a hash of the boundary. Its content never changes, so browsers
+A tile URL contains a version made of the tile format, the H3 resolution and a
+hash of the boundary. Its content never changes, so browsers
 may keep it for a year without asking again (`immutable`). `GET /api/city`
 returns the current version and is never cached.
 
 After a new import the version changes and the old URLs return 404. Serving the
 new grid under an old URL would be worse than an error: caches would keep wrong
-cell ids.
+cell numbers.
 
 The server itself does not cache tiles yet. Every new visitor causes the same
 queries again, which the load tests in milestone 9 will measure.

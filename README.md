@@ -19,8 +19,8 @@ pnpm city:import
 pnpm dev
 ```
 
-Open <http://localhost:5173>. You should see the map of Kyiv, and hexagons once you
-zoom in.
+Open <http://localhost:5173>. Pick a nickname and a team, zoom in and click a cell
+to capture it.
 
 ## Project layout
 
@@ -34,27 +34,29 @@ zoom in.
 
 ## Commands
 
-| Command                 | What it does                                   |
-| ----------------------- | ---------------------------------------------- |
-| `pnpm dev`              | Runs the server and the client with reload     |
-| `pnpm build`            | Builds all packages into `dist`                |
-| `pnpm lint`             | Runs ESLint                                    |
-| `pnpm format`           | Formats all files with Prettier                |
-| `pnpm typecheck`        | Checks types in all packages                   |
-| `pnpm test`             | Runs unit tests, which need no services        |
-| `pnpm test:integration` | Runs tests against the Compose services        |
-| `pnpm services:up`      | Starts PostgreSQL and Redis and waits for them |
-| `pnpm services:down`    | Stops them; the data stays in Docker volumes   |
-| `pnpm db:migrate`       | Applies pending database migrations            |
-| `pnpm db:rollback`      | Reverts the last migration                     |
-| `pnpm city:import`      | Creates the grid of a city, Kyiv by default    |
-| `pnpm db:explain`       | Measures the viewport query                    |
+| Command                 | What it does                                          |
+| ----------------------- | ----------------------------------------------------- |
+| `pnpm dev`              | Runs the server and the client with reload            |
+| `pnpm build`            | Builds all packages into `dist`                       |
+| `pnpm lint`             | Runs ESLint                                           |
+| `pnpm format`           | Formats all files with Prettier                       |
+| `pnpm typecheck`        | Checks types in all packages                          |
+| `pnpm test`             | Runs unit tests, which need no services               |
+| `pnpm test:integration` | Runs tests against the Compose services               |
+| `pnpm services:up`      | Starts PostgreSQL and Redis and waits for them        |
+| `pnpm services:down`    | Stops them; the data stays in Docker volumes          |
+| `pnpm db:migrate`       | Applies pending database migrations                   |
+| `pnpm db:rollback`      | Reverts the last migration                            |
+| `pnpm city:import`      | Creates the grid of a city, Kyiv by default           |
+| `pnpm db:explain`       | Measures the viewport query                           |
+| `pnpm match:new`        | Ends the match and starts a new one with an empty map |
 
 To delete the local data as well, run `docker compose down --volumes`.
 
 ## Documentation
 
 - [Geodata](docs/geodata.md): the grid, spatial queries, map tiles and their cost
+- [Captures and consistency](docs/consistency.md): atomic captures, storage and failures
 - [City boundaries](apps/server/data/cities/README.md): how to add another city
 
 ## Health endpoints
