@@ -8,6 +8,7 @@ import type { MapController } from './map-controller.ts';
 const REJECTIONS = {
   already_owned: 'Your team already holds this cell.',
   unknown_cell: 'This cell is not part of the city.',
+  not_joined: 'Join a team to capture cells.',
   unavailable: 'Captures are paused. Try again in a moment.',
 } as const;
 

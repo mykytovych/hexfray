@@ -20,6 +20,8 @@ export const captureResultSchema = z.discriminatedUnion('status', [
       'already_owned',
       /** The cell is not part of the city. */
       'unknown_cell',
+      /** The visitor has not joined a team, or the session has ended. */
+      'not_joined',
       /** The game cannot accept captures at the moment. */
       'unavailable',
     ]),
