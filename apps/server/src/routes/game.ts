@@ -38,9 +38,9 @@ export function registerGameRoutes(app: FastifyInstance, { store, grid }: GameRo
     player: { id: string; teamId: number },
   ): Promise<CaptureResult> {
     try {
-      const region = await grid.regionOf(cell);
-      if (region === undefined) return { status: 'rejected', reason: 'unknown_cell' };
-      return await store.capture(cell, region, player);
+      const region = (await grid.load()).regionOf(cell);
+      if (!region) return { status: 'rejected', reason: 'unknown_cell' };
+      return await store.capture(cell, region.id, player);
     } catch (error) {
       app.log.error({ err: error }, 'Capture failed');
       return { status: 'rejected', reason: 'unavailable' };

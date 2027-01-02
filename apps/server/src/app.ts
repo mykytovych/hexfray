@@ -3,13 +3,17 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastif
 import { CityGrid } from './game/city-grid.ts';
 import type { GameStore } from './game/game-store.ts';
 import { checkReadiness, type Probes } from './readiness.ts';
-import { registerCityRoutes, type CityRoutesOptions } from './routes/city.ts';
+import type { Database } from './db/database.ts';
+import { registerCityRoutes } from './routes/city.ts';
 import { registerGameRoutes } from './routes/game.ts';
 import { registerSessionRoutes } from './routes/session.ts';
 import { registerSessions } from './session.ts';
 
 /** Everything the HTTP application needs from the outside. */
-export interface AppOptions extends CityRoutesOptions {
+export interface AppOptions {
+  readonly db: Database;
+  /** The city that this server plays in. */
+  readonly citySlug: string;
   readonly probes: Probes;
   readonly store: GameStore;
   /** Key that signs session cookies. */
@@ -42,9 +46,10 @@ export function buildApp(options: AppOptions): FastifyInstance {
       customTypes: /^application\/(json|octet-stream|vnd\.mapbox-vector-tile)/,
     });
     await registerSessions(scope, sessionSecret);
-    registerCityRoutes(scope, { db, citySlug });
+    const grid = new CityGrid(db, citySlug);
+    registerCityRoutes(scope, { db, grid });
     registerSessionRoutes(scope, db);
-    registerGameRoutes(scope, { store, grid: new CityGrid(db, citySlug) });
+    registerGameRoutes(scope, { store, grid });
   });
 
   return app;

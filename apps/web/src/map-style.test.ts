@@ -7,6 +7,7 @@ const city: CityInfo = {
   slug: 'test',
   name: 'Test',
   bounds: [30.5, 50.45, 30.52, 50.46],
+  regions: [],
   tilesPath: '/api/city/tiles/v1/{z}/{x}/{y}',
 };
 

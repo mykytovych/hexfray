@@ -15,13 +15,25 @@ afterEach(() => {
 
 describe('fetchCity', () => {
   it('returns a valid city', async () => {
-    const body = { slug: 'x', name: 'X', bounds: [1, 2, 3, 4], tilesPath: '/tiles/{z}/{x}/{y}' };
+    const body = {
+      slug: 'x',
+      name: 'X',
+      bounds: [1, 2, 3, 4],
+      regions: [],
+      tilesPath: '/tiles/{z}/{x}/{y}',
+    };
     stubResponse(Response.json(body));
     await expect(fetchCity(signal)).resolves.toEqual(body);
   });
 
   it('rejects tiles from another origin', async () => {
-    const body = { slug: 'x', name: 'X', bounds: [1, 2, 3, 4], tilesPath: 'https://evil.example' };
+    const body = {
+      slug: 'x',
+      name: 'X',
+      bounds: [1, 2, 3, 4],
+      regions: [],
+      tilesPath: 'https://evil.example',
+    };
     stubResponse(Response.json(body));
     await expect(fetchCity(signal)).rejects.toThrow();
   });

@@ -16,8 +16,10 @@ let app: FastifyInstance;
 
 const probe = () => Promise.resolve();
 // The city endpoints do not use the game, and the client never connects.
+const redis = createRedisClient('redis://localhost');
+const store = new GameStore(redis, 'test');
 const unused = {
-  store: new GameStore(createRedisClient('redis://localhost'), 'test'),
+  store,
   sessionSecret: 'a secret that only exists in this test',
 };
 
@@ -36,15 +38,19 @@ async function tileUrl({ z, x, y }: { z: number; x: number; y: number }): Promis
   return tilesPath.replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`);
 }
 
-beforeAll(async () => {
-  db = await createTestDatabase();
-  await importCity(db.client, testCity());
-  app = buildApp({
+function createApp(citySlug = 'test'): FastifyInstance {
+  return buildApp({
     ...unused,
     probes: { postgres: probe, redis: probe },
     db: db.client,
-    citySlug: 'test',
+    citySlug,
   });
+}
+
+beforeAll(async () => {
+  db = await createTestDatabase();
+  await importCity(db.client, testCity());
+  app = createApp();
 }, 20_000);
 
 afterAll(async () => {
@@ -64,12 +70,7 @@ describe('GET /api/city', () => {
   });
 
   it('returns 503 when the city was not imported', async () => {
-    const other = buildApp({
-      ...unused,
-      probes: { postgres: probe, redis: probe },
-      db: db.client,
-      citySlug: 'atlantis',
-    });
+    const other = createApp('atlantis');
     expect((await other.inject('/api/city')).statusCode).toBe(503);
   });
 });
@@ -114,6 +115,9 @@ describe('GET /api/city/tiles', () => {
   it('changes the version and refuses the old one after a new import', async () => {
     const oldUrl = await tileUrl(tileAt(10));
     await importCity(db.client, testCity({ polygons: [[square(30.5, 50.45, 0.01, 0.01)]] }));
+    // Servers load the city once, so the new grid needs a restart.
+    await app.close();
+    app = createApp();
     const newUrl = await tileUrl(tileAt(10));
     expect(newUrl).not.toBe(oldUrl);
     expect((await app.inject(oldUrl)).statusCode).toBe(404);
