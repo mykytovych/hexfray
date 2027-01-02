@@ -113,3 +113,43 @@ starting and stopping the parallel worker. PostGIS declares `ST_Intersects` as
 expensive, so the planner expects far more work than there is and considers a
 worker worth it. The server turns parallel workers off for its connections,
 which makes this query three to four times faster.
+
+## Grid tiles
+
+The map does not load all 58,117 hexagons at once. It asks for
+[vector tiles](https://docs.mapbox.com/data/tilesets/guides/vector-tiles-introduction/):
+small squares of the map that contain shapes instead of pixels. PostGIS builds
+them directly with
+[`ST_AsMVT`](https://postgis.net/docs/ST_AsMVT.html).
+
+Each tile has the layer `cells`, where the feature id is the cell id, and the
+layer `boundary` with the outline of the city. Tiles hold no owners. Ownership
+changes all the time and will arrive over WebSocket, while the shapes stay the
+same and can be cached.
+
+| Zoom | Tiles | Most cells in a tile | Largest tile, gzip | All tiles, gzip | Slowest query |
+| ---- | ----- | -------------------- | ------------------ | --------------- | ------------- |
+| 9    | 2     | 56,152               | 380 KB             | 400 KB          | 803 ms        |
+| 10   | 6     | 26,405               | 189 KB             | 454 KB          | 302 ms        |
+| 11   | 14    | 11,863               | 90 KB              | 484 KB          | 123 ms        |
+| 12   | 38    | 3,038                | 25 KB              | 537 KB          | 37 ms         |
+| 13   | 121   | 794                  | 8 KB               | 665 KB          | 12 ms         |
+| 14   | 420   | 219                  | 3 KB               | 910 KB          | 9 ms          |
+
+Measured once per tile on the machine described above, before the outline layer
+was added. The server offers zoom 10 to 14. Zoom 9 would save little and make
+the first tile slow. Above zoom 14 the client enlarges the tiles of that level.
+
+### Caching
+
+A tile URL contains a version made of the tile format, the city id, the H3
+resolution and a hash of the boundary. Its content never changes, so browsers
+may keep it for a year without asking again (`immutable`). `GET /api/city`
+returns the current version and is never cached.
+
+After a new import the version changes and the old URLs return 404. Serving the
+new grid under an old URL would be worse than an error: caches would keep wrong
+cell ids.
+
+The server itself does not cache tiles yet. Every new visitor causes the same
+queries again, which the load tests in milestone 9 will measure.

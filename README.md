@@ -19,7 +19,8 @@ pnpm city:import
 pnpm dev
 ```
 
-Open <http://localhost:5173>. The page should list PostgreSQL and Redis as `up`.
+Open <http://localhost:5173>. You should see the map of Kyiv, and hexagons once you
+zoom in.
 
 ## Project layout
 
@@ -53,7 +54,7 @@ To delete the local data as well, run `docker compose down --volumes`.
 
 ## Documentation
 
-- [Geodata](docs/geodata.md): the grid, spatial queries and their cost
+- [Geodata](docs/geodata.md): the grid, spatial queries, map tiles and their cost
 - [City boundaries](apps/server/data/cities/README.md): how to add another city
 
 ## Health endpoints
