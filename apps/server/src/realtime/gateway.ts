@@ -13,6 +13,7 @@ import {
 } from '@hexfray/shared';
 import type { FastifyInstance } from 'fastify';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
+import type { AddressReader } from '../client-address.ts';
 import type { CaptureCell } from '../game/capture-cell.ts';
 import type { CityGrid } from '../game/city-grid.ts';
 import type { CityMirror } from '../game/city-mirror.ts';
@@ -24,6 +25,7 @@ export interface GatewayOptions {
   readonly grid: CityGrid;
   readonly mirror: CityMirror;
   readonly captureCell: CaptureCell;
+  readonly addressOf: AddressReader;
   /** Pause between two heartbeats. */
   readonly heartbeatMs?: number;
   /** How long changes are collected before they are sent together. */
@@ -39,7 +41,7 @@ const CLOSE_TIMEOUT_MS = 1000;
  * Needs the cookie plugin, because it reads the session of the visitor.
  */
 export function registerGateway(app: FastifyInstance, options: GatewayOptions): void {
-  const { grid, mirror, captureCell, heartbeatMs = 15_000, flushMs = 50 } = options;
+  const { grid, mirror, captureCell, addressOf, heartbeatMs = 15_000, flushMs = 50 } = options;
   const hub = new Hub({ getState: () => mirror.state });
   mirror.listen(hub);
 
@@ -63,14 +65,18 @@ export function registerGateway(app: FastifyInstance, options: GatewayOptions): 
     }
     sockets.handleUpgrade(request, socket, head, (client) => {
       const player = readSessionFromHeader(app, request.headers.cookie);
-      accept(client, player).catch((error: unknown) => {
+      accept(client, player, addressOf(request)).catch((error: unknown) => {
         app.log.error({ err: error }, 'Connection could not be accepted');
         client.close(CLOSE_CODES.restart);
       });
     });
   });
 
-  async function accept(client: WebSocket, player: Player | undefined): Promise<void> {
+  async function accept(
+    client: WebSocket,
+    player: Player | undefined,
+    address: string,
+  ): Promise<void> {
     client.on('error', (error) => {
       // The library closes the connection itself, for example after a message
       // that is too large.
@@ -102,7 +108,7 @@ export function registerGateway(app: FastifyInstance, options: GatewayOptions): 
 
     async function handle(message: ClientMessage): Promise<void> {
       if (message.type === 'capture') {
-        const result = await captureCell(player, message.cell);
+        const result = await captureCell(player, message.cell, address);
         send(client, { type: 'captureResult', requestId: message.requestId, result });
         return;
       }

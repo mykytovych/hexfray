@@ -1,4 +1,5 @@
 import { captureResultSchema, type CaptureResult, type Player } from '@hexfray/shared';
+import { DEFAULT_LIMITS, type Limits } from './limits.ts';
 import { withBinaryReplies, type GameRedis, type ReadCityReply } from './redis.ts';
 
 /** How many captures may wait for PostgreSQL before new ones are refused. */
@@ -79,21 +80,35 @@ export interface GameState {
   readonly cells: readonly { cell: number; teamId: number; playerId: string }[];
 }
 
+/** Options for {@link GameStore}. */
+export interface GameStoreOptions {
+  readonly limits?: Limits;
+  readonly maxUnsavedEvents?: number;
+}
+
 /** The live state of one city in Redis. */
 export class GameStore {
   /** Redis channel that announces every change. */
   readonly channel: string;
   readonly #redis: GameRedis;
   readonly #keys;
+  readonly #limitKey: (scope: 'player' | 'address', id: string) => string;
+  readonly #limits: Limits;
   readonly #maxUnsavedEvents: number;
 
-  constructor(redis: GameRedis, citySlug: string, maxUnsavedEvents = MAX_UNSAVED_EVENTS) {
+  constructor(
+    redis: GameRedis,
+    citySlug: string,
+    { limits = DEFAULT_LIMITS, maxUnsavedEvents = MAX_UNSAVED_EVENTS }: GameStoreOptions = {},
+  ) {
     this.#redis = redis;
+    this.#limits = limits;
     this.#maxUnsavedEvents = maxUnsavedEvents;
     // Redis Cluster places keys with the same text in braces on the same
     // node, and a script can only use keys of one node.
     const key = (name: string) => `hexfray:{${citySlug}}:${name}`;
     this.channel = key('live');
+    this.#limitKey = (scope, id) => key(`limit:captures:${scope}:${id}`);
     this.#keys = {
       meta: key('meta'),
       owners: key('owners'),
@@ -110,19 +125,48 @@ export class GameStore {
    *
    * @param region - Region of the cell. The caller looks it up, because Redis
    * does not know the grid.
+   * @param address - Network address of the player, for the shared limit.
    */
   async capture(
     cell: number,
     region: string,
     player: Pick<Player, 'id' | 'teamId'>,
+    address: string,
   ): Promise<CaptureResult> {
     const k = this.#keys;
-    const [status, detail] = await this.#redis.captureCell(
-      [k.meta, k.owners, k.holders, k.teamScores, k.playerScores, k.regionSeqs, k.events],
-      [`${cell}`, region, player.id, `${player.teamId}`, `${this.#maxUnsavedEvents}`, this.channel],
+    const { captureCooldownMs, playerCaptures, addressCaptures } = this.#limits;
+    const [status, detail, waitMs] = await this.#redis.captureCell(
+      [
+        k.meta,
+        k.owners,
+        k.holders,
+        k.teamScores,
+        k.playerScores,
+        k.regionSeqs,
+        k.events,
+        this.#limitKey('player', player.id),
+        this.#limitKey('address', address),
+      ],
+      [
+        `${cell}`,
+        region,
+        player.id,
+        `${player.teamId}`,
+        `${this.#maxUnsavedEvents}`,
+        this.channel,
+        `${captureCooldownMs}`,
+        `${playerCaptures.burst}`,
+        `${playerCaptures.refillMs}`,
+        `${addressCaptures.burst}`,
+        `${addressCaptures.refillMs}`,
+      ],
     );
     return captureResultSchema.parse(
-      status === 'captured' ? { status, seq: detail } : { status, reason: detail },
+      status === 'captured'
+        ? { status, seq: detail, nextCaptureInMs: waitMs }
+        : status === 'limited'
+          ? { status, scope: detail, retryAfterMs: waitMs }
+          : { status, reason: detail },
     );
   }
 

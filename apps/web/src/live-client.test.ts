@@ -203,7 +203,7 @@ describe('capture', () => {
     const result = (requestId: number, seq: number): ServerMessage => ({
       type: 'captureResult',
       requestId,
-      result: { status: 'captured', seq },
+      result: { status: 'captured', seq, nextCaptureInMs: 0 },
     });
     socket().receive(result(1, 20));
     socket().receive(result(0, 10));

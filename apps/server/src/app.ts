@@ -4,6 +4,7 @@ import { createCaptureCell } from './game/capture-cell.ts';
 import { CityGrid } from './game/city-grid.ts';
 import type { CityMirror } from './game/city-mirror.ts';
 import type { GameStore } from './game/game-store.ts';
+import { createAddressReader } from './client-address.ts';
 import type { Database } from './db/database.ts';
 import { checkReadiness, type Probes } from './readiness.ts';
 import { registerGateway, type GatewayOptions } from './realtime/gateway.ts';
@@ -18,6 +19,8 @@ export interface AppOptions extends Pick<GatewayOptions, 'heartbeatMs' | 'flushM
   /** The city that this server plays in. */
   readonly citySlug: string;
   readonly store: GameStore;
+  /** Reverse proxies whose `X-Forwarded-For` header is believed. */
+  readonly trustedProxies?: readonly string[];
   /** Copy of the live state. The caller starts and stops it. */
   readonly mirror: CityMirror;
   /** Key that signs session cookies. */
@@ -31,6 +34,7 @@ export interface AppOptions extends Pick<GatewayOptions, 'heartbeatMs' | 'flushM
  */
 export function buildApp(options: AppOptions): FastifyInstance {
   const { probes, db, citySlug, store, mirror, sessionSecret, logger = false } = options;
+  const addressOf = createAddressReader(options.trustedProxies ?? []);
   const app = Fastify({ logger });
 
   // Liveness: only says that the process responds. It ignores dependencies on
@@ -57,6 +61,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
       ...options,
       grid,
       mirror,
+      addressOf,
       captureCell: createCaptureCell(grid, store, (error) => {
         app.log.error({ err: error }, 'Capture failed');
       }),

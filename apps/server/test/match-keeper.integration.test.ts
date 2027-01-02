@@ -38,8 +38,8 @@ async function readState() {
 /** Lets two teams capture some cells, including a few from each other. */
 async function play(): Promise<void> {
   const [ada, cleo] = await Promise.all([game.createPlayer(1), game.createPlayer(2)]);
-  for (let cell = 0; cell < 20; cell++) await game.store.capture(cell, 'r1', ada);
-  for (let cell = 10; cell < 25; cell++) await game.store.capture(cell, 'r1', cleo);
+  for (let cell = 0; cell < 20; cell++) await game.store.capture(cell, 'r1', ada, 'test');
+  for (let cell = 10; cell < 25; cell++) await game.store.capture(cell, 'r1', cleo, 'test');
 }
 
 describe('MatchKeeper', () => {
@@ -96,19 +96,19 @@ describe('MatchKeeper', () => {
     first.start();
     await waitUntilSaved();
     const ada = await game.createPlayer(1);
-    await game.store.capture(0, 'r1', ada);
+    await game.store.capture(0, 'r1', ada, 'test');
     await waitUntilSaved();
 
     // Redis comes back with an older copy of its data, as it can after a crash.
     const copies = (await game.keys()).map((key) => ({ key, copy: `${key}:copy` }));
     for (const { key, copy } of copies) await game.redis.copy(key, copy);
-    await game.store.capture(1, 'r1', ada);
-    await game.store.capture(2, 'r1', ada);
+    await game.store.capture(1, 'r1', ada, 'test');
+    await game.store.capture(2, 'r1', ada, 'test');
     await waitUntilSaved();
     await first.stop();
     for (const { key, copy } of copies) await game.redis.rename(copy, key);
     // Number 2 now exists twice: cell 1 in PostgreSQL and cell 5 in Redis.
-    await expect(game.store.capture(5, 'r1', ada)).resolves.toMatchObject({ seq: 2 });
+    await expect(game.store.capture(5, 'r1', ada, 'test')).resolves.toMatchObject({ seq: 2 });
 
     game.createKeeper({ warn }).start();
     await vi.waitFor(() => {

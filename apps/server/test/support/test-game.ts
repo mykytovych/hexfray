@@ -6,6 +6,7 @@ import { CityMirror } from '../../src/game/city-mirror.ts';
 import { GameStore } from '../../src/game/game-store.ts';
 import { MatchKeeper, type KeeperLog } from '../../src/game/match-keeper.ts';
 import { createRedisClient, type GameRedis } from '../../src/game/redis.ts';
+import { NO_LIMITS } from './no-limits.ts';
 import { testCity } from './test-city.ts';
 import { createTestDatabase, type TestDatabase } from './test-database.ts';
 
@@ -52,7 +53,7 @@ export async function createTestGame(): Promise<TestGame> {
   return {
     db,
     redis,
-    store: new GameStore(redis, citySlug),
+    store: new GameStore(redis, citySlug, { limits: NO_LIMITS }),
     citySlug,
     cityId,
     cellCount,

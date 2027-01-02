@@ -1,5 +1,5 @@
 import { buildApp } from './app.ts';
-import { loadConfig } from './config.ts';
+import { limitsFrom, loadConfig } from './config.ts';
 import { connectDependencies } from './dependencies.ts';
 import { CityMirror } from './game/city-mirror.ts';
 import { GameStore } from './game/game-store.ts';
@@ -10,7 +10,9 @@ const config = loadConfig(process.env);
 const dependencies = connectDependencies(config, (dependency, error) => {
   app.log.error({ dependency, err: error }, 'Dependency connection error');
 });
-const store = new GameStore(dependencies.redis, config.CITY_SLUG);
+const store = new GameStore(dependencies.redis, config.CITY_SLUG, {
+  limits: limitsFrom(config),
+});
 const mirror = new CityMirror({
   redis: dependencies.redis,
   store,
@@ -29,6 +31,7 @@ const app = buildApp({
   citySlug: config.CITY_SLUG,
   store,
   mirror,
+  trustedProxies: config.TRUSTED_PROXIES,
   sessionSecret: config.SESSION_SECRET,
   logger: { level: config.LOG_LEVEL },
 });

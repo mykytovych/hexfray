@@ -12,6 +12,15 @@ export const captureResultSchema = z.discriminatedUnion('status', [
     status: z.literal('captured'),
     /** Position of the capture in the history of the match. */
     seq: z.number().int().min(1),
+    /** Milliseconds until the player can capture again. */
+    nextCaptureInMs: z.number().min(0),
+  }),
+  /** Too many captures in a short time. */
+  z.object({
+    status: z.literal('limited'),
+    /** Whether the player or everyone with the same network address is too fast. */
+    scope: z.enum(['player', 'address']),
+    retryAfterMs: z.number().min(0),
   }),
   z.object({
     status: z.literal('rejected'),

@@ -4,19 +4,26 @@
 -- between. Two players who click the same cell at the same moment are therefore
 -- handled one after the other, and the scores always match the owners.
 --
--- KEYS: meta, owners, holders, team scores, player scores, region sequences, events
+-- KEYS: meta, owners, holders, team scores, player scores, region sequences, events,
+--       bucket of the player, bucket of the network address
 -- ARGV: cell, region, player id, team id, maximum number of unsaved events,
---       channel for live updates
+--       channel for live updates, cooldown, capacity and milliseconds per token
+--       of the player, the same two for the address
 --
--- Returns {'captured', seq} or {'rejected', reason}.
+-- Returns {'captured', seq, wait}, {'limited', scope, wait} or {'rejected', reason}.
+-- "wait" is the time in milliseconds until the player can capture again.
 
 local meta, owners, holders = KEYS[1], KEYS[2], KEYS[3]
 local team_scores, player_scores = KEYS[4], KEYS[5]
 local region_seqs, events = KEYS[6], KEYS[7]
+local player_bucket, address_bucket = KEYS[8], KEYS[9]
 
 local cell, region, player = ARGV[1], ARGV[2], ARGV[3]
 local team = tonumber(ARGV[4])
 local max_unsaved = tonumber(ARGV[5])
+local cooldown_ms = tonumber(ARGV[7])
+local player_capacity, player_refill_ms = tonumber(ARGV[8]), tonumber(ARGV[9])
+local address_capacity, address_refill_ms = tonumber(ARGV[10]), tonumber(ARGV[11])
 
 -- Without meta the state is missing or being rebuilt. Writing now would start
 -- a second history from number 1.
@@ -40,6 +47,27 @@ if previous == team then
   return { 'rejected', 'already_owned' }
 end
 
+-- Limits are checked in the same step as the capture. With a separate command,
+-- many requests at once could all see the last free token.
+local now = now_ms()
+local player_tokens = bucket_tokens(player_bucket, player_capacity, player_refill_ms, now)
+local last_capture = tonumber(redis.call('HGET', player_bucket, 'at') or 0)
+local player_wait = math.max(last_capture + cooldown_ms - now,
+  bucket_wait(player_tokens, player_refill_ms))
+if player_wait > 0 then
+  return { 'limited', 'player', player_wait }
+end
+
+local address_tokens = bucket_tokens(address_bucket, address_capacity, address_refill_ms, now)
+local address_wait = bucket_wait(address_tokens, address_refill_ms)
+if address_wait > 0 then
+  return { 'limited', 'address', address_wait }
+end
+
+player_tokens = player_tokens - 1
+bucket_save(player_bucket, player_tokens, player_capacity, player_refill_ms, now, cooldown_ms)
+bucket_save(address_bucket, address_tokens - 1, address_capacity, address_refill_ms, now)
+
 local seq = redis.call('HINCRBY', meta, 'seq', 1)
 local region_seq = redis.call('HINCRBY', region_seqs, region, 1)
 
@@ -56,10 +84,8 @@ redis.call('HSET', holders, cell, player)
 redis.call('HINCRBY', team_scores, team, 1)
 redis.call('ZINCRBY', player_scores, 1, player)
 
--- The clock of Redis, because the clocks of several servers would disagree.
 -- Formatted by hand: Lua would shorten a number this long to 1.79e+12.
-local time = redis.call('TIME')
-local captured_at = string.format('%.0f', time[1] * 1000 + math.floor(time[2] / 1000))
+local captured_at = string.format('%.0f', now)
 
 redis.call('XADD', events, '*',
   'matchId', match_id, 'seq', seq, 'cell', cell, 'player', player,
@@ -69,4 +95,4 @@ redis.call('XADD', events, '*',
 redis.call('PUBLISH', ARGV[6],
   table.concat({ epoch, seq, cell, region, region_seq, team }, ' '))
 
-return { 'captured', seq }
+return { 'captured', seq, math.max(cooldown_ms, bucket_wait(player_tokens, player_refill_ms)) }

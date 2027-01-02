@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { WebSocket, type ClientOptions } from 'ws';
 import { buildApp } from '../src/app.ts';
 import { GameStore } from '../src/game/game-store.ts';
+import { NO_LIMITS } from './support/no-limits.ts';
 import { createTestGame, type TestGame } from './support/test-game.ts';
 
 const probe = () => Promise.resolve();
@@ -179,9 +180,9 @@ describe('live updates', () => {
     const watcher = await new TestClient(server(0)).open();
     watcher.subscribe([followed.id]);
     const player = await game.createPlayer(2);
-    await game.store.capture(await freeCell(2, other), other.id, player);
+    await game.store.capture(await freeCell(2, other), other.id, player, 'test');
     const cell = await freeCell(2, followed);
-    await game.store.capture(cell, followed.id, player);
+    await game.store.capture(cell, followed.id, player, 'test');
 
     await vi.waitFor(() => {
       expect(watcher.owners.get(cell)).toBe(2);
@@ -200,7 +201,7 @@ describe('live updates', () => {
     const [missed] = regions;
     if (!missed) throw new Error('The test city has no regions');
     const cell = await freeCell(3, missed);
-    await game.store.capture(cell, missed.id, await game.createPlayer(3));
+    await game.store.capture(cell, missed.id, await game.createPlayer(3), 'test');
 
     // On another server, as it happens behind a load balancer.
     const after = new TestClient(server(1));
@@ -238,7 +239,7 @@ describe('live updates', () => {
       players.map(async (player) => {
         for (let i = 0; i < 300; i++) {
           const cell = randomInt(game.cellCount);
-          await game.store.capture(cell, regionOf(cell), player);
+          await game.store.capture(cell, regionOf(cell), player, 'test');
         }
       }),
     );
@@ -260,7 +261,7 @@ describe('live updates', () => {
     });
     const meta = await game.store.readMeta();
     if (!meta) throw new Error('There is no state');
-    await game.store.capture(0, regions[0]?.id ?? '', await game.createPlayer(1));
+    await game.store.capture(0, regions[0]?.id ?? '', await game.createPlayer(1), 'test');
     // Forces a rebuild, which is also what a new match does.
     await game.redis.del(await game.keys());
     await vi.waitFor(
@@ -276,8 +277,10 @@ describe('live updates', () => {
 describe('lost messages', () => {
   /** Captures without telling the servers, as if Redis had dropped the message. */
   async function captureSilently(cell: number, region: string, teamId: number) {
-    const silent = Object.assign(new GameStore(game.redis, game.citySlug), { channel: 'nobody' });
-    await silent.capture(cell, region, await game.createPlayer(teamId));
+    const silent = Object.assign(new GameStore(game.redis, game.citySlug, { limits: NO_LIMITS }), {
+      channel: 'nobody',
+    });
+    await silent.capture(cell, region, await game.createPlayer(teamId), 'test');
   }
 
   it('are noticed with the next capture', async () => {
@@ -291,7 +294,7 @@ describe('lost messages', () => {
     const lost = await freeCell(4, region);
     await captureSilently(lost, region.id, 4);
     const next = await freeCell(4, region);
-    await game.store.capture(next, region.id, await game.createPlayer(4));
+    await game.store.capture(next, region.id, await game.createPlayer(4), 'test');
     await vi.waitFor(() => {
       expect([watcher.owners.get(lost), watcher.owners.get(next)]).toEqual([4, 4]);
     });
